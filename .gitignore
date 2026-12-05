@@ -1,0 +1,36 @@
+# dependencies
+/node_modules
+
+# next.js
+/.next/
+/out/
+next-env.d.ts
+
+# build / test output
+/build
+/coverage
+*.tsbuildinfo
+
+# generated
+/src/generated
+
+# env (the .env.example template IS tracked)
+.env
+.env.*
+!.env.example
+
+# logs / process managers
+/logs/
+*.log
+npm-debug.log*
+.pm2/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Per-machine Claude Code settings may hold local permissions; share only launch.json
+.claude/settings.local.json

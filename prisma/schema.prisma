@@ -1,0 +1,2217 @@
+// ════════════════════════════════════════════════════════════════════════════
+//  WMS Integrated — Prisma schema (PostgreSQL 16, Prisma 7)
+// ════════════════════════════════════════════════════════════════════════════
+//
+//  Conventions
+//  • IDs ............ UUIDv7 (time-ordered, index friendly). Human documents also
+//                     carry a business number (PO-…, GRN-…) from DocumentSequence.
+//  • Time ........... Every DateTime column holds UTC. The UI renders Asia/Dili
+//                     (UTC+9). Calendar-only values (expiry, order date) use @db.Date.
+//  • Quantities ..... Decimal(14,3). Unit costs Decimal(18,4). Money totals
+//                     Decimal(18,2). Currency is USD everywhere (column kept for ERP).
+//  • Tables ......... snake_case plural via @@map; columns stay camelCase.
+//  • Deletes ........ Nothing cascades from master data or transactions. Only child
+//                     "line" tables cascade from their header. Master data is
+//                     deactivated, never deleted.
+//  • Append-only .... stock_ledger and audit_logs are immutable; the migration adds
+//                     DB triggers that reject UPDATE / DELETE / TRUNCATE.
+//  • Stock keys ..... stock_balances is unique on (bin, sku, batch, status). SKUs that
+//                     are not batch tracked use one default Batch (isDefault = true)
+//                     so that key never contains a NULL.
+//  • Integration .... Business changes write an OutboxEvent in the SAME transaction
+//                     (transactional outbox). Inbound API calls are de-duplicated via
+//                     IdempotencyLog. Outbound webhooks are HMAC-SHA256 signed.
+// ════════════════════════════════════════════════════════════════════════════
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  ENUMS
+// ════════════════════════════════════════════════════════════════════════════
+
+// ── Identity ────────────────────────────────────────────────────────────────
+enum Role {
+  SUPER_ADMIN
+  WAREHOUSE_MANAGER
+  INVENTORY_CONTROLLER
+  OPERATOR
+  FINANCE_AUDITOR
+}
+
+enum AppLocale {
+  en
+  tet
+  pt
+  id
+}
+
+enum ThemePreference {
+  LIGHT
+  DARK
+  SYSTEM
+}
+
+// ── Warehouse layout ────────────────────────────────────────────────────────
+enum ZoneType {
+  RECEIVING
+  STORAGE
+  PICKING
+  STAGING
+  SHIPPING
+  QUARANTINE
+  RETURNS
+  DAMAGED
+}
+
+enum TemperatureClass {
+  AMBIENT
+  CHILLED
+  FROZEN
+}
+
+enum SizeClass {
+  SMALL
+  MEDIUM
+  LARGE
+  PALLET
+}
+
+enum BinStatus {
+  ACTIVE
+  BLOCKED
+  MAINTENANCE
+}
+
+// ── Item master ─────────────────────────────────────────────────────────────
+enum TrackingType {
+  NONE
+  BATCH
+  SERIAL
+}
+
+enum AllocationStrategy {
+  FIFO
+  FEFO
+}
+
+enum CostingMethod {
+  FIFO
+  MOVING_AVERAGE
+}
+
+enum SkuStatus {
+  ACTIVE
+  INACTIVE
+  DISCONTINUED
+}
+
+enum AbcClass {
+  A
+  B
+  C
+}
+
+enum BarcodeType {
+  EAN13
+  UPC_A
+  CODE128
+  QR
+  RFID_EPC
+  INTERNAL
+}
+
+enum BatchStatus {
+  AVAILABLE
+  QUARANTINE
+  EXPIRED
+  BLOCKED
+}
+
+enum SerialStatus {
+  IN_STOCK
+  ALLOCATED
+  SHIPPED
+  RETURNED
+  QUARANTINE
+  SCRAPPED
+}
+
+enum DocumentSource {
+  MANUAL
+  ERP
+  MARKETPLACE
+  API
+}
+
+// ── Inventory ───────────────────────────────────────────────────────────────
+enum StockStatus {
+  PENDING_QC
+  AVAILABLE
+  QUARANTINE
+  DAMAGED
+  ON_HOLD
+}
+
+enum StockMovementType {
+  RECEIPT
+  STATUS_CHANGE
+  PUTAWAY
+  BIN_MOVE
+  PICK
+  SHIP
+  TRANSFER_OUT
+  TRANSFER_IN
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+  RMA_RECEIPT
+  RETURN_TO_SUPPLIER
+  WRITE_OFF
+}
+
+enum ReferenceType {
+  PURCHASE_ORDER
+  GOODS_RECEIPT
+  PUTAWAY_TASK
+  STOCK_TRANSFER
+  STOCK_COUNT
+  SALES_ORDER
+  PICK_TASK
+  SHIPMENT
+  RMA
+  MANUAL
+  SYSTEM
+}
+
+enum AdjustmentReason {
+  COUNT_VARIANCE
+  DAMAGE
+  EXPIRY
+  LOSS
+  DATA_CORRECTION
+  OPENING_BALANCE
+  OTHER
+}
+
+enum AllocationStatus {
+  ACTIVE
+  PICKED
+  RELEASED
+  CANCELLED
+}
+
+// ── Inbound ─────────────────────────────────────────────────────────────────
+enum PurchaseOrderStatus {
+  DRAFT
+  EXPECTED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CLOSED
+  CANCELLED
+}
+
+enum GoodsReceiptStatus {
+  RECEIVING
+  QC_PENDING
+  QC_COMPLETED
+  PUTAWAY_PENDING
+  COMPLETED
+  CANCELLED
+}
+
+enum QcStatus {
+  PENDING
+  QC_PASSED
+  QC_DAMAGED
+  QC_QUARANTINE
+  QC_MIXED
+}
+
+enum PutawayStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+// ── Warehouse operations ────────────────────────────────────────────────────
+enum TransferStatus {
+  DRAFT
+  REQUESTED
+  APPROVED
+  IN_TRANSIT
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+enum StockCountType {
+  CYCLE
+  FULL
+  SPOT
+}
+
+enum StockCountStatus {
+  DRAFT
+  IN_PROGRESS
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum CountLineStatus {
+  PENDING
+  COUNTED
+  RECOUNT_REQUIRED
+  VERIFIED
+}
+
+enum RequisitionStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  SENT_TO_ERP
+  REJECTED
+  CANCELLED
+}
+
+enum RequisitionTrigger {
+  REORDER_POINT
+  MANUAL
+}
+
+// ── Outbound ────────────────────────────────────────────────────────────────
+enum SalesChannelType {
+  MARKETPLACE
+  ECOMMERCE
+  B2B
+  MANUAL
+}
+
+enum SalesOrderStatus {
+  PENDING
+  ALLOCATED
+  PARTIALLY_ALLOCATED
+  BACKORDER
+  PICKING
+  PICKED
+  PACKING
+  PACKED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  RETURNED
+}
+
+enum OrderPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum PickStrategy {
+  SINGLE_ORDER
+  BATCH
+  WAVE
+}
+
+enum PickWaveStatus {
+  OPEN
+  RELEASED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum PickTaskStatus {
+  PENDING
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+  SHORT_PICKED
+  CANCELLED
+}
+
+enum PackageStatus {
+  OPEN
+  PACKED
+  LABELED
+  SHIPPED
+}
+
+enum ShipmentStatus {
+  PENDING
+  LABEL_CREATED
+  MANIFESTED
+  HANDED_OVER
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  FAILED_DELIVERY
+  RETURNED
+  CANCELLED
+}
+
+enum ManifestStatus {
+  OPEN
+  CLOSED
+  HANDED_OVER
+}
+
+// ── Reverse logistics ───────────────────────────────────────────────────────
+enum RmaStatus {
+  RMA_PENDING
+  AUTHORIZED
+  IN_TRANSIT
+  RECEIVED
+  INSPECTED
+  COMPLETED
+  REJECTED
+  CANCELLED
+}
+
+enum RmaReason {
+  DEFECTIVE
+  WRONG_ITEM
+  DAMAGED_IN_TRANSIT
+  NOT_AS_DESCRIBED
+  CHANGED_MIND
+  EXPIRED
+  OTHER
+}
+
+enum RmaDisposition {
+  PENDING
+  RESTOCK
+  RETURN_TO_SUPPLIER
+  WRITE_OFF
+}
+
+// ── Accounting ──────────────────────────────────────────────────────────────
+enum JournalType {
+  GRNI
+  COGS
+  INVENTORY_ADJUSTMENT
+}
+
+enum JournalStatus {
+  PENDING
+  POSTED
+  FAILED
+}
+
+// ── Integration hub ─────────────────────────────────────────────────────────
+enum IntegrationSystem {
+  ERP
+  ACCOUNTING
+  MARKETPLACE
+  TMS
+}
+
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  PUBLISHED
+  FAILED
+}
+
+enum DeliveryStatus {
+  PENDING
+  IN_FLIGHT
+  SUCCEEDED
+  RETRYING
+  DEAD
+}
+
+enum IdempotencyStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+// ── Audit & labor ───────────────────────────────────────────────────────────
+enum AuditSource {
+  UI
+  API
+  INTEGRATION
+  SYSTEM
+}
+
+enum LaborActivity {
+  RECEIVING
+  QC
+  PUTAWAY
+  PICKING
+  PACKING
+  SHIPPING
+  COUNTING
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  IDENTITY & RBAC
+// ════════════════════════════════════════════════════════════════════════════
+
+model User {
+  id                 String          @id @default(uuid(7)) @db.Uuid
+  email              String          @unique
+  name               String
+  passwordHash       String
+  role               Role
+  isActive           Boolean         @default(true)
+  /// SUPER_ADMIN / FINANCE_AUDITOR style users that see every warehouse
+  /// without explicit UserWarehouse rows.
+  allWarehouses      Boolean         @default(false)
+  employeeCode       String?         @unique
+  phone              String?
+  locale             AppLocale       @default(en)
+  theme              ThemePreference @default(SYSTEM)
+  defaultWarehouseId String?         @db.Uuid
+  mustChangePassword Boolean         @default(false)
+  passwordChangedAt  DateTime?
+  failedLoginCount   Int             @default(0)
+  lockedUntil        DateTime?
+  lastLoginAt        DateTime?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  defaultWarehouse Warehouse? @relation("UserDefaultWarehouse", fields: [defaultWarehouseId], references: [id], onDelete: SetNull)
+
+  warehouseAccess         UserWarehouse[]
+  ledgerEntries           StockLedger[]         @relation("LedgerPerformedBy")
+  purchaseOrdersCreated   PurchaseOrder[]       @relation("PoCreatedBy")
+  goodsReceiptsReceived   GoodsReceipt[]        @relation("GrnReceivedBy")
+  receiptLinesQc          GoodsReceiptLine[]    @relation("GrnLineQcBy")
+  putawayTasks            PutawayTask[]         @relation("PutawayAssignedTo")
+  transfersCreated        StockTransfer[]       @relation("TransferCreatedBy")
+  transfersApproved       StockTransfer[]       @relation("TransferApprovedBy")
+  countsCreated           StockCount[]          @relation("CountCreatedBy")
+  countsApproved          StockCount[]          @relation("CountApprovedBy")
+  countLinesCounted       StockCountLine[]      @relation("CountLineCountedBy")
+  requisitionsCreated     PurchaseRequisition[] @relation("PrCreatedBy")
+  requisitionsApproved    PurchaseRequisition[] @relation("PrApprovedBy")
+  wavesCreated            PickWave[]            @relation("WaveCreatedBy")
+  pickTasks               PickTask[]            @relation("PickAssignedTo")
+  packagesPacked          Package[]             @relation("PackagePackedBy")
+  manifestsCreated        DispatchManifest[]    @relation("ManifestCreatedBy")
+  manifestsHandedOver     DispatchManifest[]    @relation("ManifestHandedOverBy")
+  rmasCreated             Rma[]                 @relation("RmaCreatedBy")
+  rmasAuthorized          Rma[]                 @relation("RmaAuthorizedBy")
+  rmaLinesInspected       RmaLine[]             @relation("RmaLineInspectedBy")
+  apiKeysCreated          ApiKey[]              @relation("ApiKeyCreatedBy")
+  webhookEndpointsCreated WebhookEndpoint[]     @relation("EndpointCreatedBy")
+  deliveriesReplayed      WebhookDelivery[]     @relation("DeliveryReplayedBy")
+  settingsUpdated         SystemSetting[]       @relation("SettingUpdatedBy")
+  auditLogs               AuditLog[]
+  laborLogs               LaborLog[]
+
+  @@index([role])
+  @@index([isActive])
+  @@map("users")
+}
+
+/// Explicit warehouse assignment. Effective access = these rows, or every
+/// warehouse when User.allWarehouses is true. The role itself is global.
+model UserWarehouse {
+  userId      String   @db.Uuid
+  warehouseId String   @db.Uuid
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+
+  @@id([userId, warehouseId])
+  @@index([warehouseId])
+  @@map("user_warehouses")
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  WAREHOUSE STRUCTURE
+// ════════════════════════════════════════════════════════════════════════════
+
+model Warehouse {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  code         String   @unique
+  name         String
+  addressLine1 String?
+  addressLine2 String?
+  city         String?
+  municipality String?
+  postalCode   String?
+  country      String   @default("TL")
+  timezone     String   @default("Asia/Dili")
+  contactName  String?
+  contactPhone String?
+  contactEmail String?
+  /// ERP plant / storage-location code used when exchanging documents.
+  externalId   String?  @unique
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  usersWithDefault User[]                @relation("UserDefaultWarehouse")
+  userAccess       UserWarehouse[]
+  zones            Zone[]
+  bins             Bin[]
+  putawayRules     PutawayRule[]
+  skuSettings      SkuWarehouseSetting[]
+  purchaseOrders   PurchaseOrder[]
+  goodsReceipts    GoodsReceipt[]
+  putawayTasks     PutawayTask[]
+  stockBalances    StockBalance[]
+  ledgerEntries    StockLedger[]
+  allocations      StockAllocation[]
+  costLayers       CostLayer[]
+  valuations       InventoryValuation[]
+  transfersOut     StockTransfer[]       @relation("TransferFrom")
+  transfersIn      StockTransfer[]       @relation("TransferTo")
+  stockCounts      StockCount[]
+  requisitions     PurchaseRequisition[]
+  salesOrders      SalesOrder[]
+  pickWaves        PickWave[]
+  pickTasks        PickTask[]
+  packages         Package[]
+  shipments        Shipment[]
+  manifests        DispatchManifest[]
+  rmas             Rma[]
+  serialNumbers    SerialNumber[]
+  journalEntries   JournalEntry[]
+  laborLogs        LaborLog[]
+
+  @@map("warehouses")
+}
+
+model Zone {
+  id               String           @id @default(uuid(7)) @db.Uuid
+  warehouseId      String           @db.Uuid
+  code             String
+  name             String
+  type             ZoneType
+  temperatureClass TemperatureClass @default(AMBIENT)
+  isActive         Boolean          @default(true)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  warehouse        Warehouse             @relation(fields: [warehouseId], references: [id])
+  bins             Bin[]
+  putawayRules     PutawayRule[]
+  stockCounts      StockCount[]
+  preferredForSkus SkuWarehouseSetting[]
+
+  @@unique([warehouseId, code])
+  @@index([warehouseId, type])
+  @@map("zones")
+}
+
+model Bin {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  warehouseId   String    @db.Uuid
+  zoneId        String    @db.Uuid
+  /// Human readable location code, e.g. A-01-02-03 (aisle-rack-level-position).
+  code          String
+  barcode       String?
+  aisle         String?
+  rack          String?
+  level         String?
+  position      String?
+  /// Walk order for route-optimised picking (lower = earlier on the route).
+  pickSequence  Int       @default(0)
+  sizeClass     SizeClass @default(MEDIUM)
+  maxWeightKg   Decimal?  @db.Decimal(10, 3)
+  maxVolumeM3   Decimal?  @db.Decimal(10, 4)
+  maxUnits      Decimal?  @db.Decimal(14, 3)
+  isPickFace    Boolean   @default(false)
+  allowMixedSku Boolean   @default(true)
+  status        BinStatus @default(ACTIVE)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  warehouse            Warehouse             @relation(fields: [warehouseId], references: [id])
+  zone                 Zone                  @relation(fields: [zoneId], references: [id])
+  balances             StockBalance[]
+  ledgerEntries        StockLedger[]
+  allocations          StockAllocation[]
+  pickTasks            PickTask[]
+  putawayFrom          PutawayTask[]         @relation("PutawayFromBin")
+  putawaySuggested     PutawayTask[]         @relation("PutawaySuggestedBin")
+  putawayActual        PutawayTask[]         @relation("PutawayActualBin")
+  transferLinesFrom    StockTransferLine[]   @relation("TransferLineFromBin")
+  transferLinesTo      StockTransferLine[]   @relation("TransferLineToBin")
+  countLines           StockCountLine[]
+  receivingForReceipts GoodsReceipt[]        @relation("GrnReceivingBin")
+  serialNumbers        SerialNumber[]
+  rmaRestockLines      RmaLine[]
+  pickFaceForSkus      SkuWarehouseSetting[]
+
+  @@unique([warehouseId, code])
+  @@unique([warehouseId, barcode])
+  @@index([zoneId])
+  @@index([warehouseId, pickSequence])
+  @@index([warehouseId, status])
+  @@map("bins")
+}
+
+/// Data-driven putaway recommendation: the engine evaluates active rules by
+/// ascending priority; a rule matches when every non-null criterion matches the SKU.
+model PutawayRule {
+  id               String            @id @default(uuid(7)) @db.Uuid
+  warehouseId      String            @db.Uuid
+  name             String
+  priority         Int               @default(100)
+  categoryId       String?           @db.Uuid
+  temperatureClass TemperatureClass?
+  sizeClass        SizeClass?
+  targetZoneId     String            @db.Uuid
+  preferPickFace   Boolean           @default(false)
+  isActive         Boolean           @default(true)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  warehouse  Warehouse    @relation(fields: [warehouseId], references: [id])
+  category   SkuCategory? @relation(fields: [categoryId], references: [id])
+  targetZone Zone         @relation(fields: [targetZoneId], references: [id])
+
+  @@index([warehouseId, isActive, priority])
+  @@map("putaway_rules")
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  MASTER DATA
+// ════════════════════════════════════════════════════════════════════════════
+
+model SkuCategory {
+  id                      String           @id @default(uuid(7)) @db.Uuid
+  code                    String           @unique
+  name                    String
+  parentId                String?          @db.Uuid
+  defaultTemperatureClass TemperatureClass @default(AMBIENT)
+  isActive                Boolean          @default(true)
+  createdAt               DateTime         @default(now())
+  updatedAt               DateTime         @updatedAt
+
+  parent       SkuCategory?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children     SkuCategory[] @relation("CategoryTree")
+  skus         Sku[]
+  putawayRules PutawayRule[]
+
+  @@map("sku_categories")
+}
+
+model Sku {
+  id                        String             @id @default(uuid(7)) @db.Uuid
+  code                      String             @unique
+  name                      String
+  description               String?
+  categoryId                String             @db.Uuid
+  brand                     String?
+  baseUom                   String             @default("EA")
+  unitsPerCase              Int?
+  trackingType              TrackingType       @default(NONE)
+  hasExpiry                 Boolean            @default(false)
+  shelfLifeDays             Int?
+  /// Outbound rule: never allocate stock with less shelf life than this.
+  minRemainingShelfLifeDays Int?
+  allocationStrategy        AllocationStrategy @default(FIFO)
+  costingMethod             CostingMethod      @default(MOVING_AVERAGE)
+  standardCost              Decimal            @default(0) @db.Decimal(18, 4)
+  listPrice                 Decimal            @default(0) @db.Decimal(18, 2)
+  weightKg                  Decimal?           @db.Decimal(10, 3)
+  lengthCm                  Decimal?           @db.Decimal(8, 2)
+  widthCm                   Decimal?           @db.Decimal(8, 2)
+  heightCm                  Decimal?           @db.Decimal(8, 2)
+  temperatureClass          TemperatureClass   @default(AMBIENT)
+  sizeClass                 SizeClass          @default(SMALL)
+  isHazmat                  Boolean            @default(false)
+  abcClass                  AbcClass?
+  abcClassifiedAt           DateTime?
+  status                    SkuStatus          @default(ACTIVE)
+  source                    DocumentSource     @default(MANUAL)
+  externalId                String?
+  imageUrl                  String?
+  createdAt                 DateTime           @default(now())
+  updatedAt                 DateTime           @updatedAt
+
+  category SkuCategory @relation(fields: [categoryId], references: [id])
+
+  barcodes          SkuBarcode[]
+  suppliers         SkuSupplier[]
+  warehouseSettings SkuWarehouseSetting[]
+  batches           Batch[]
+  serialNumbers     SerialNumber[]
+  stockBalances     StockBalance[]
+  ledgerEntries     StockLedger[]
+  allocations       StockAllocation[]
+  costLayers        CostLayer[]
+  valuations        InventoryValuation[]
+  poLines           PurchaseOrderLine[]
+  goodsReceiptLines GoodsReceiptLine[]
+  putawayTasks      PutawayTask[]
+  transferLines     StockTransferLine[]
+  countLines        StockCountLine[]
+  requisitionLines  PurchaseRequisitionLine[]
+  salesOrderLines   SalesOrderLine[]
+  pickTasks         PickTask[]
+  packageItems      PackageItem[]
+  rmaLines          RmaLine[]
+  channelListings   ChannelListing[]
+  journalLines      JournalLine[]
+
+  @@unique([source, externalId])
+  @@index([categoryId])
+  @@index([status])
+  @@index([name])
+  @@index([abcClass])
+  @@map("skus")
+}
+
+model SkuBarcode {
+  id        String      @id @default(uuid(7)) @db.Uuid
+  skuId     String      @db.Uuid
+  barcode   String      @unique
+  type      BarcodeType @default(EAN13)
+  /// Base units represented by one scan (1 for each, 12 for a case barcode…).
+  packQty   Int         @default(1)
+  isPrimary Boolean     @default(false)
+  createdAt DateTime    @default(now())
+
+  sku Sku @relation(fields: [skuId], references: [id], onDelete: Cascade)
+
+  @@index([skuId])
+  @@map("sku_barcodes")
+}
+
+model Supplier {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  code             String         @unique
+  name             String
+  contactName      String?
+  email            String?
+  phone            String?
+  addressLine1     String?
+  city             String?
+  country          String         @default("TL")
+  taxId            String?
+  paymentTermsDays Int            @default(30)
+  leadTimeDays     Int            @default(7)
+  currency         String         @default("USD")
+  source           DocumentSource @default(MANUAL)
+  externalId       String?
+  isActive         Boolean        @default(true)
+  notes            String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  skuLinks       SkuSupplier[]
+  purchaseOrders PurchaseOrder[]
+  goodsReceipts  GoodsReceipt[]
+  batches        Batch[]
+  requisitions   PurchaseRequisition[]
+  rmaLines       RmaLine[]
+
+  @@unique([source, externalId])
+  @@map("suppliers")
+}
+
+model SkuSupplier {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  skuId        String   @db.Uuid
+  supplierId   String   @db.Uuid
+  supplierSku  String?
+  unitCost     Decimal  @default(0) @db.Decimal(18, 4)
+  minOrderQty  Decimal  @default(1) @db.Decimal(14, 3)
+  leadTimeDays Int?
+  isPreferred  Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sku      Sku      @relation(fields: [skuId], references: [id], onDelete: Cascade)
+  supplier Supplier @relation(fields: [supplierId], references: [id])
+
+  @@unique([skuId, supplierId])
+  @@index([supplierId])
+  @@map("sku_suppliers")
+}
+
+/// Per-warehouse planning parameters: reorder point drives auto-replenishment
+/// PR drafts; safetyStock is withheld from Available-to-Promise pushes.
+model SkuWarehouseSetting {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  skuId            String   @db.Uuid
+  warehouseId      String   @db.Uuid
+  isStocked        Boolean  @default(true)
+  reorderPoint     Decimal  @default(0) @db.Decimal(14, 3)
+  reorderQty       Decimal  @default(0) @db.Decimal(14, 3)
+  minStock         Decimal  @default(0) @db.Decimal(14, 3)
+  maxStock         Decimal? @db.Decimal(14, 3)
+  safetyStock      Decimal  @default(0) @db.Decimal(14, 3)
+  defaultPickBinId String?  @db.Uuid
+  preferredZoneId  String?  @db.Uuid
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  sku            Sku       @relation(fields: [skuId], references: [id], onDelete: Cascade)
+  warehouse      Warehouse @relation(fields: [warehouseId], references: [id])
+  defaultPickBin Bin?      @relation(fields: [defaultPickBinId], references: [id], onDelete: SetNull)
+  preferredZone  Zone?     @relation(fields: [preferredZoneId], references: [id], onDelete: SetNull)
+
+  @@unique([skuId, warehouseId])
+  @@index([warehouseId])
+  @@map("sku_warehouse_settings")
+}
+
+/// Lot / batch. Non-batch-tracked SKUs own exactly one row with isDefault = true.
+model Batch {
+  id              String      @id @default(uuid(7)) @db.Uuid
+  skuId           String      @db.Uuid
+  batchNo         String
+  isDefault       Boolean     @default(false)
+  supplierId      String?     @db.Uuid
+  supplierLotNo   String?
+  manufactureDate DateTime?   @db.Date
+  expiryDate      DateTime?   @db.Date
+  status          BatchStatus @default(AVAILABLE)
+  receivedAt      DateTime    @default(now())
+  notes           String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  sku      Sku       @relation(fields: [skuId], references: [id])
+  supplier Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+
+  stockBalances     StockBalance[]
+  ledgerEntries     StockLedger[]
+  allocations       StockAllocation[]
+  costLayers        CostLayer[]
+  goodsReceiptLines GoodsReceiptLine[]
+  putawayTasks      PutawayTask[]
+  transferLines     StockTransferLine[]
+  countLines        StockCountLine[]
+  pickTasks         PickTask[]
+  packageItems      PackageItem[]
+  serialNumbers     SerialNumber[]
+  rmaLines          RmaLine[]
+
+  @@unique([skuId, batchNo])
+  @@index([expiryDate])
+  @@index([skuId, expiryDate])
+  @@index([status])
+  @@map("batches")
+}
+
+model SerialNumber {
+  id                 String       @id @default(uuid(7)) @db.Uuid
+  skuId              String       @db.Uuid
+  serialNo           String
+  rfidEpc            String?      @unique
+  batchId            String?      @db.Uuid
+  status             SerialStatus @default(IN_STOCK)
+  warehouseId        String?      @db.Uuid
+  binId              String?      @db.Uuid
+  goodsReceiptLineId String?      @db.Uuid
+  salesOrderLineId   String?      @db.Uuid
+  shipmentId         String?      @db.Uuid
+  receivedAt         DateTime     @default(now())
+  shippedAt          DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  sku              Sku               @relation(fields: [skuId], references: [id])
+  batch            Batch?            @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  warehouse        Warehouse?        @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
+  bin              Bin?              @relation(fields: [binId], references: [id], onDelete: SetNull)
+  goodsReceiptLine GoodsReceiptLine? @relation(fields: [goodsReceiptLineId], references: [id], onDelete: SetNull)
+  salesOrderLine   SalesOrderLine?   @relation(fields: [salesOrderLineId], references: [id], onDelete: SetNull)
+  shipment         Shipment?         @relation(fields: [shipmentId], references: [id], onDelete: SetNull)
+
+  ledgerEntries StockLedger[]
+  packageItems  PackageItem[]
+  rmaLines      RmaLine[]
+
+  @@unique([skuId, serialNo])
+  @@index([warehouseId, status])
+  @@index([binId])
+  @@map("serial_numbers")
+}
+
+model Courier {
+  id                  String   @id @default(uuid(7)) @db.Uuid
+  code                String   @unique
+  name                String
+  trackingUrlTemplate String?
+  /// Carrier identifier inside the TMS (rate shopping / booking).
+  tmsCarrierCode      String?
+  serviceLevels       String[] @default([])
+  isActive            Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  shipments       Shipment[]
+  manifests       DispatchManifest[]
+  preferredOrders SalesOrder[]
+
+  @@map("couriers")
+}
+
+/// A selling channel (marketplace store, web shop, B2B portal) that pushes orders
+/// in and receives ATP stock + fulfilment updates out.
+model SalesChannel {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  code            String           @unique
+  name            String
+  type            SalesChannelType
+  /// Percentage of ATP exposed to this channel (100 = everything available).
+  atpSharePercent Decimal          @default(100) @db.Decimal(5, 2)
+  /// Fulfilment promise: order must ship within this many hours of orderedAt.
+  slaHours        Int              @default(24)
+  isActive        Boolean          @default(true)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  listings ChannelListing[]
+  orders   SalesOrder[]
+
+  @@map("sales_channels")
+}
+
+model ChannelListing {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  salesChannelId    String    @db.Uuid
+  skuId             String    @db.Uuid
+  externalSku       String
+  externalListingId String?
+  lastPushedQty     Decimal?  @db.Decimal(14, 3)
+  lastPushedAt      DateTime?
+  isActive          Boolean   @default(true)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  salesChannel SalesChannel @relation(fields: [salesChannelId], references: [id])
+  sku          Sku          @relation(fields: [skuId], references: [id])
+
+  @@unique([salesChannelId, skuId])
+  @@unique([salesChannelId, externalSku])
+  @@index([skuId])
+  @@map("channel_listings")
+}
+
+/// Runtime configuration (GL account codes, SLA defaults, approval thresholds).
+model SystemSetting {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  key         String   @unique
+  value       Json
+  description String?
+  updatedById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  updatedBy User? @relation("SettingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("system_settings")
+}
+
+/// Gap-free-per-period business numbers. Increment with a row lock:
+///   UPDATE … SET "lastValue" = "lastValue" + 1 … RETURNING "lastValue"
+model DocumentSequence {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  prefix    String
+  /// Usually a warehouse code, or GLOBAL.
+  scope     String   @default("GLOBAL")
+  /// e.g. 2026 or 202612 depending on the document's reset policy.
+  period    String
+  lastValue Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([prefix, scope, period])
+  @@map("document_sequences")
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  INBOUND — PURCHASE ORDERS, GOODS RECEIPT (GRN), QC, PUTAWAY
+// ════════════════════════════════════════════════════════════════════════════
+
+model PurchaseOrder {
+  id           String              @id @default(uuid(7)) @db.Uuid
+  poNumber     String              @unique
+  supplierId   String              @db.Uuid
+  warehouseId  String              @db.Uuid
+  status       PurchaseOrderStatus @default(DRAFT)
+  source       DocumentSource      @default(MANUAL)
+  externalId   String?
+  orderDate    DateTime            @db.Date
+  expectedDate DateTime?           @db.Date
+  currency     String              @default("USD")
+  totalAmount  Decimal             @default(0) @db.Decimal(18, 2)
+  notes        String?
+  createdById  String?             @db.Uuid
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  supplier  Supplier  @relation(fields: [supplierId], references: [id])
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+  createdBy User?     @relation("PoCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  lines         PurchaseOrderLine[]
+  goodsReceipts GoodsReceipt[]
+
+  @@unique([source, externalId])
+  @@index([warehouseId, status])
+  @@index([supplierId])
+  @@index([expectedDate])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderLine {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  purchaseOrderId String   @db.Uuid
+  lineNo          Int
+  skuId           String   @db.Uuid
+  qtyOrdered      Decimal  @db.Decimal(14, 3)
+  qtyReceived     Decimal  @default(0) @db.Decimal(14, 3)
+  qtyCancelled    Decimal  @default(0) @db.Decimal(14, 3)
+  unitCost        Decimal  @db.Decimal(18, 4)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  purchaseOrder PurchaseOrder      @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  sku           Sku                @relation(fields: [skuId], references: [id])
+  receiptLines  GoodsReceiptLine[]
+
+  @@unique([purchaseOrderId, lineNo])
+  @@index([skuId])
+  @@map("purchase_order_lines")
+}
+
+model GoodsReceipt {
+  id              String             @id @default(uuid(7)) @db.Uuid
+  grnNumber       String             @unique
+  warehouseId     String             @db.Uuid
+  purchaseOrderId String?            @db.Uuid
+  supplierId      String             @db.Uuid
+  status          GoodsReceiptStatus @default(RECEIVING)
+  /// Dock / staging bin where goods wait for QC (zone type RECEIVING).
+  receivingBinId  String?            @db.Uuid
+  deliveryNoteNo  String?
+  carrierName     String?
+  vehiclePlate    String?
+  dockDoor        String?
+  receivedById    String?            @db.Uuid
+  receivedAt      DateTime           @default(now())
+  completedAt     DateTime?
+  notes           String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  warehouse     Warehouse      @relation(fields: [warehouseId], references: [id])
+  purchaseOrder PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  supplier      Supplier       @relation(fields: [supplierId], references: [id])
+  receivingBin  Bin?           @relation("GrnReceivingBin", fields: [receivingBinId], references: [id], onDelete: SetNull)
+  receivedBy    User?          @relation("GrnReceivedBy", fields: [receivedById], references: [id], onDelete: SetNull)
+
+  lines GoodsReceiptLine[]
+
+  @@index([warehouseId, status])
+  @@index([purchaseOrderId])
+  @@index([receivedAt])
+  @@index([warehouseId, receivedAt])
+  @@map("goods_receipts")
+}
+
+model GoodsReceiptLine {
+  id                  String    @id @default(uuid(7)) @db.Uuid
+  goodsReceiptId      String    @db.Uuid
+  lineNo              Int
+  purchaseOrderLineId String?   @db.Uuid
+  skuId               String    @db.Uuid
+  batchId             String    @db.Uuid
+  /// Open PO quantity at the moment of receiving (for over/short reporting).
+  qtyExpected         Decimal   @default(0) @db.Decimal(14, 3)
+  qtyReceived         Decimal   @db.Decimal(14, 3)
+  qtyPassed           Decimal   @default(0) @db.Decimal(14, 3)
+  qtyDamaged          Decimal   @default(0) @db.Decimal(14, 3)
+  qtyQuarantined      Decimal   @default(0) @db.Decimal(14, 3)
+  unitCost            Decimal   @db.Decimal(18, 4)
+  qcStatus            QcStatus  @default(PENDING)
+  qcNotes             String?
+  qcById              String?   @db.Uuid
+  qcAt                DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  goodsReceipt      GoodsReceipt       @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+  purchaseOrderLine PurchaseOrderLine? @relation(fields: [purchaseOrderLineId], references: [id], onDelete: SetNull)
+  sku               Sku                @relation(fields: [skuId], references: [id])
+  batch             Batch              @relation(fields: [batchId], references: [id])
+  qcBy              User?              @relation("GrnLineQcBy", fields: [qcById], references: [id], onDelete: SetNull)
+
+  putawayTasks  PutawayTask[]
+  serialNumbers SerialNumber[]
+  costLayers    CostLayer[]
+
+  @@unique([goodsReceiptId, lineNo])
+  @@index([skuId])
+  @@index([batchId])
+  @@index([qcStatus])
+  @@map("goods_receipt_lines")
+}
+
+model PutawayTask {
+  id                 String        @id @default(uuid(7)) @db.Uuid
+  warehouseId        String        @db.Uuid
+  goodsReceiptLineId String?       @db.Uuid
+  skuId              String        @db.Uuid
+  batchId            String        @db.Uuid
+  qty                Decimal       @db.Decimal(14, 3)
+  /// The status the stock holds once stored (AVAILABLE, QUARANTINE, DAMAGED).
+  stockStatus        StockStatus   @default(AVAILABLE)
+  status             PutawayStatus @default(PENDING)
+  fromBinId          String?       @db.Uuid
+  suggestedBinId     String?       @db.Uuid
+  /// Why the engine chose the suggestion (rule name, pick-face, consolidation…).
+  suggestionReason   String?
+  actualBinId        String?       @db.Uuid
+  assignedToId       String?       @db.Uuid
+  startedAt          DateTime?
+  completedAt        DateTime?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  warehouse        Warehouse         @relation(fields: [warehouseId], references: [id])
+  goodsReceiptLine GoodsReceiptLine? @relation(fields: [goodsReceiptLineId], references: [id], onDelete: SetNull)
+  sku              Sku               @relation(fields: [skuId], references: [id])
+  batch            Batch             @relation(fields: [batchId], references: [id])
+  fromBin          Bin?              @relation("PutawayFromBin", fields: [fromBinId], references: [id], onDelete: SetNull)
+  suggestedBin     Bin?              @relation("PutawaySuggestedBin", fields: [suggestedBinId], references: [id], onDelete: SetNull)
+  actualBin        Bin?              @relation("PutawayActualBin", fields: [actualBinId], references: [id], onDelete: SetNull)
+  assignedTo       User?             @relation("PutawayAssignedTo", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  @@index([warehouseId, status])
+  @@index([assignedToId, status])
+  @@index([goodsReceiptLineId])
+  @@map("putaway_tasks")
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  INVENTORY — BALANCES, IMMUTABLE LEDGER, ALLOCATION, VALUATION
+// ════════════════════════════════════════════════════════════════════════════
+
+/// Materialised current stock. The ledger is the source of truth; this table is
+/// updated in the same transaction as every ledger insert and can be rebuilt
+/// from it. DB CHECK constraints (see migration) keep 0 <= allocated <= onHand.
+model StockBalance {
+  id             String      @id @default(uuid(7)) @db.Uuid
+  warehouseId    String      @db.Uuid
+  binId          String      @db.Uuid
+  skuId          String      @db.Uuid
+  batchId        String      @db.Uuid
+  status         StockStatus @default(AVAILABLE)
+  qtyOnHand      Decimal     @default(0) @db.Decimal(14, 3)
+  /// Reserved for sales orders (only meaningful while status = AVAILABLE).
+  qtyAllocated   Decimal     @default(0) @db.Decimal(14, 3)
+  /// Optimistic-locking counter for concurrent allocation / movement.
+  version        Int         @default(1)
+  lastMovementAt DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+  bin       Bin       @relation(fields: [binId], references: [id])
+  sku       Sku       @relation(fields: [skuId], references: [id])
+  batch     Batch     @relation(fields: [batchId], references: [id])
+
+  @@unique([binId, skuId, batchId, status])
+  @@index([warehouseId, skuId, status])
+  @@index([skuId, batchId])
+  @@index([batchId])
+  @@index([binId])
+  @@map("stock_balances")
+}
+
+/// Immutable, append-only movement journal. One row = one signed delta on one
+/// (bin, sku, batch, status) key. Moves between keys write two rows that share
+/// a correlationId. UPDATE / DELETE are blocked by a database trigger.
+model StockLedger {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  /// Strictly increasing global sequence — total order for audits and replays.
+  seq            BigInt            @unique @default(autoincrement())
+  warehouseId    String            @db.Uuid
+  binId          String?           @db.Uuid
+  skuId          String            @db.Uuid
+  batchId        String            @db.Uuid
+  serialNumberId String?           @db.Uuid
+  movementType   StockMovementType
+  stockStatus    StockStatus
+  qtyChange      Decimal           @db.Decimal(14, 3)
+  /// Running on-hand of the affected balance key right after this movement.
+  qtyAfter       Decimal           @db.Decimal(14, 3)
+  unitCost       Decimal?          @db.Decimal(18, 4)
+  valueChange    Decimal?          @db.Decimal(18, 2)
+  referenceType  ReferenceType
+  referenceId    String?           @db.Uuid
+  referenceNo    String?
+  reason         AdjustmentReason?
+  note           String?
+  performedById  String?           @db.Uuid
+  correlationId  String?           @db.Uuid
+  occurredAt     DateTime          @default(now())
+  createdAt      DateTime          @default(now())
+
+  warehouse    Warehouse     @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  bin          Bin?          @relation(fields: [binId], references: [id], onDelete: Restrict)
+  sku          Sku           @relation(fields: [skuId], references: [id], onDelete: Restrict)
+  batch        Batch         @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  serialNumber SerialNumber? @relation(fields: [serialNumberId], references: [id], onDelete: Restrict)
+  performedBy  User?         @relation("LedgerPerformedBy", fields: [performedById], references: [id], onDelete: Restrict)
+
+  @@index([skuId, occurredAt])
+  @@index([warehouseId, occurredAt])
+  @@index([binId, occurredAt])
+  @@index([batchId])
+  @@index([referenceType, referenceId])
+  @@index([movementType, occurredAt])
+  @@index([correlationId])
+  @@map("stock_ledger")
+}
+
+/// Soft reservation of stock for a sales-order line, created by the FIFO / FEFO
+/// allocation engine. Consumed by a PickTask, released on cancel / short pick.
+model StockAllocation {
+  id               String             @id @default(uuid(7)) @db.Uuid
+  warehouseId      String             @db.Uuid
+  salesOrderLineId String             @db.Uuid
+  skuId            String             @db.Uuid
+  batchId          String             @db.Uuid
+  binId            String             @db.Uuid
+  qty              Decimal            @db.Decimal(14, 3)
+  strategy         AllocationStrategy
+  status           AllocationStatus   @default(ACTIVE)
+  allocatedAt      DateTime           @default(now())
+  releasedAt       DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  warehouse      Warehouse      @relation(fields: [warehouseId], references: [id])
+  salesOrderLine SalesOrderLine @relation(fields: [salesOrderLineId], references: [id], onDelete: Cascade)
+  sku            Sku            @relation(fields: [skuId], references: [id])
+  batch          Batch          @relation(fields: [batchId], references: [id])
+  bin            Bin            @relation(fields: [binId], references: [id])
+  pickTask       PickTask?
+
+  @@index([salesOrderLineId, status])
+  @@index([warehouseId, skuId, status])
+  @@index([binId, skuId, batchId, status])
+  @@map("stock_allocations")
+}
+
+/// FIFO valuation layer (one per received batch lot). Consumed oldest-first for
+/// SKUs whose costingMethod is FIFO.
+model CostLayer {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  warehouseId        String   @db.Uuid
+  skuId              String   @db.Uuid
+  batchId            String   @db.Uuid
+  goodsReceiptLineId String?  @db.Uuid
+  receivedAt         DateTime @default(now())
+  qtyReceived        Decimal  @db.Decimal(14, 3)
+  qtyRemaining       Decimal  @db.Decimal(14, 3)
+  unitCost           Decimal  @db.Decimal(18, 4)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  warehouse        Warehouse         @relation(fields: [warehouseId], references: [id])
+  sku              Sku               @relation(fields: [skuId], references: [id])
+  batch            Batch             @relation(fields: [batchId], references: [id])
+  goodsReceiptLine GoodsReceiptLine? @relation(fields: [goodsReceiptLineId], references: [id], onDelete: SetNull)
+
+  @@index([warehouseId, skuId, receivedAt])
+  @@index([warehouseId, skuId, qtyRemaining])
+  @@map("cost_layers")
+}
+
+/// Current valuation per warehouse + SKU (moving-average cost and total value).
+/// For FIFO SKUs totalValue is the sum of open cost layers.
+model InventoryValuation {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  warehouseId String   @db.Uuid
+  skuId       String   @db.Uuid
+  qtyOnHand   Decimal  @default(0) @db.Decimal(14, 3)
+  avgUnitCost Decimal  @default(0) @db.Decimal(18, 4)
+  totalValue  Decimal  @default(0) @db.Decimal(18, 2)
+  updatedAt   DateTime @updatedAt
+
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+  sku       Sku       @relation(fields: [skuId], references: [id])
+
+  @@unique([warehouseId, skuId])
+  @@index([skuId])
+  @@map("inventory_valuations")
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  INVENTORY OPERATIONS — TRANSFERS, COUNTS, REPLENISHMENT
+// ════════════════════════════════════════════════════════════════════════════
+
+model StockTransfer {
+  id              String         @id @default(uuid(7)) @db.Uuid
+  transferNumber  String         @unique
+  fromWarehouseId String         @db.Uuid
+  toWarehouseId   String         @db.Uuid
+  status          TransferStatus @default(DRAFT)
+  requestedAt     DateTime?
+  approvedAt      DateTime?
+  shippedAt       DateTime?
+  receivedAt      DateTime?
+  notes           String?
+  createdById     String?        @db.Uuid
+  approvedById    String?        @db.Uuid
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  fromWarehouse Warehouse @relation("TransferFrom", fields: [fromWarehouseId], references: [id])
+  toWarehouse   Warehouse @relation("TransferTo", fields: [toWarehouseId], references: [id])
+  createdBy     User?     @relation("TransferCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  approvedBy    User?     @relation("TransferApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  lines StockTransferLine[]
+
+  @@index([fromWarehouseId, status])
+  @@index([toWarehouseId, status])
+  @@map("stock_transfers")
+}
+
+model StockTransferLine {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  transferId   String   @db.Uuid
+  lineNo       Int
+  skuId        String   @db.Uuid
+  batchId      String   @db.Uuid
+  fromBinId    String?  @db.Uuid
+  toBinId      String?  @db.Uuid
+  qtyRequested Decimal  @db.Decimal(14, 3)
+  qtyShipped   Decimal  @default(0) @db.Decimal(14, 3)
+  qtyReceived  Decimal  @default(0) @db.Decimal(14, 3)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  transfer StockTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  sku      Sku           @relation(fields: [skuId], references: [id])
+  batch    Batch         @relation(fields: [batchId], references: [id])
+  fromBin  Bin?          @relation("TransferLineFromBin", fields: [fromBinId], references: [id], onDelete: SetNull)
+  toBin    Bin?          @relation("TransferLineToBin", fields: [toBinId], references: [id], onDelete: SetNull)
+
+  @@unique([transferId, lineNo])
+  @@index([skuId])
+  @@map("stock_transfer_lines")
+}
+
+/// Cycle count / stock opname. Operations are never halted: each line stores the
+/// system quantity at count time and variances are re-evaluated against
+/// movements that happened since snapshotAt when a manager approves.
+model StockCount {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  countNumber     String           @unique
+  warehouseId     String           @db.Uuid
+  type            StockCountType   @default(CYCLE)
+  status          StockCountStatus @default(DRAFT)
+  zoneId          String?          @db.Uuid
+  /// Blind counts hide the system quantity from counters.
+  isBlind         Boolean          @default(true)
+  scheduledFor    DateTime?        @db.Date
+  snapshotAt      DateTime?
+  startedAt       DateTime?
+  submittedAt     DateTime?
+  approvedAt      DateTime?
+  rejectionReason String?
+  notes           String?
+  createdById     String?          @db.Uuid
+  approvedById    String?          @db.Uuid
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  warehouse  Warehouse @relation(fields: [warehouseId], references: [id])
+  zone       Zone?     @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  createdBy  User?     @relation("CountCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  approvedBy User?     @relation("CountApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  lines StockCountLine[]
+
+  @@index([warehouseId, status])
+  @@map("stock_counts")
+}
+
+model StockCountLine {
+  id                  String          @id @default(uuid(7)) @db.Uuid
+  stockCountId        String          @db.Uuid
+  binId               String          @db.Uuid
+  skuId               String          @db.Uuid
+  batchId             String          @db.Uuid
+  status              CountLineStatus @default(PENDING)
+  /// System on-hand when the count was generated.
+  snapshotQty         Decimal         @db.Decimal(14, 3)
+  countedQty          Decimal?        @db.Decimal(14, 3)
+  countedAt           DateTime?
+  /// System on-hand re-read at approval; variance = countedQty − this value.
+  systemQtyAtApproval Decimal?        @db.Decimal(14, 3)
+  varianceQty         Decimal?        @db.Decimal(14, 3)
+  varianceValue       Decimal?        @db.Decimal(18, 2)
+  recountCount        Int             @default(0)
+  countedById         String?         @db.Uuid
+  note                String?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  stockCount StockCount @relation(fields: [stockCountId], references: [id], onDelete: Cascade)
+  bin        Bin        @relation(fields: [binId], references: [id])
+  sku        Sku        @relation(fields: [skuId], references: [id])
+  batch      Batch      @relation(fields: [batchId], references: [id])
+  countedBy  User?      @relation("CountLineCountedBy", fields: [countedById], references: [id], onDelete: SetNull)
+
+  @@unique([stockCountId, binId, skuId, batchId])
+  @@index([skuId])
+  @@map("stock_count_lines")
+}
+
+/// Purchase Requisition — drafted automatically when available stock reaches the
+/// reorder point, then reviewed by a manager and pushed to the ERP.
+model PurchaseRequisition {
+  id           String             @id @default(uuid(7)) @db.Uuid
+  prNumber     String             @unique
+  warehouseId  String             @db.Uuid
+  supplierId   String?            @db.Uuid
+  status       RequisitionStatus  @default(DRAFT)
+  trigger      RequisitionTrigger @default(REORDER_POINT)
+  neededBy     DateTime?          @db.Date
+  approvedAt   DateTime?
+  sentToErpAt  DateTime?
+  /// PR / PO number assigned by the ERP after the push.
+  externalRef  String?
+  notes        String?
+  createdById  String?            @db.Uuid
+  approvedById String?            @db.Uuid
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  warehouse  Warehouse @relation(fields: [warehouseId], references: [id])
+  supplier   Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  createdBy  User?     @relation("PrCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  approvedBy User?     @relation("PrApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  lines PurchaseRequisitionLine[]
+
+  @@index([warehouseId, status])
+  @@map("purchase_requisitions")
+}
+
+model PurchaseRequisitionLine {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  requisitionId     String   @db.Uuid
+  lineNo            Int
+  skuId             String   @db.Uuid
+  /// Snapshot of the numbers that triggered the draft.
+  qtyAvailable      Decimal  @db.Decimal(14, 3)
+  qtyOnOrder        Decimal  @default(0) @db.Decimal(14, 3)
+  reorderPoint      Decimal  @db.Decimal(14, 3)
+  qtySuggested      Decimal  @db.Decimal(14, 3)
+  qtyApproved       Decimal? @db.Decimal(14, 3)
+  estimatedUnitCost Decimal  @default(0) @db.Decimal(18, 4)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  requisition PurchaseRequisition @relation(fields: [requisitionId], references: [id], onDelete: Cascade)
+  sku         Sku                 @relation(fields: [skuId], references: [id])
+
+  @@unique([requisitionId, lineNo])
+  @@index([skuId])
+  @@map("purchase_requisition_lines")
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  OUTBOUND — SALES ORDERS, PICKING, PACKING, SHIPPING
+// ════════════════════════════════════════════════════════════════════════════
+
+model SalesOrder {
+  id                 String           @id @default(uuid(7)) @db.Uuid
+  orderNumber        String           @unique
+  salesChannelId     String           @db.Uuid
+  /// Order id in the marketplace / shop; unique per channel (ingestion de-dupe).
+  externalOrderId    String
+  warehouseId        String           @db.Uuid
+  status             SalesOrderStatus @default(PENDING)
+  priority           OrderPriority    @default(NORMAL)
+  orderedAt          DateTime
+  /// Ship-by deadline (orderedAt + channel SLA). Drives SLA timers in the queue.
+  slaDueAt           DateTime
+  allocatedAt        DateTime?
+  shippedAt          DateTime?
+  deliveredAt        DateTime?
+  cancelRequestedAt  DateTime?
+  cancelledAt        DateTime?
+  cancelReason       String?
+  customerName       String
+  customerEmail      String?
+  customerPhone      String?
+  shipToName         String
+  shipToPhone        String?
+  shipToLine1        String
+  shipToLine2        String?
+  shipToCity         String?
+  shipToMunicipality String?
+  shipToPostalCode   String?
+  shipToCountry      String           @default("TL")
+  shippingMethod     String?
+  preferredCourierId String?          @db.Uuid
+  currency           String           @default("USD")
+  subtotal           Decimal          @default(0) @db.Decimal(18, 2)
+  shippingFee        Decimal          @default(0) @db.Decimal(18, 2)
+  totalAmount        Decimal          @default(0) @db.Decimal(18, 2)
+  notes              String?
+  /// Original channel payload, kept for support and replays.
+  rawPayload         Json?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  salesChannel     SalesChannel @relation(fields: [salesChannelId], references: [id])
+  warehouse        Warehouse    @relation(fields: [warehouseId], references: [id])
+  preferredCourier Courier?     @relation(fields: [preferredCourierId], references: [id], onDelete: SetNull)
+
+  lines     SalesOrderLine[]
+  pickTasks PickTask[]
+  packages  Package[]
+  shipments Shipment[]
+  rmas      Rma[]
+
+  @@unique([salesChannelId, externalOrderId])
+  @@index([warehouseId, status, slaDueAt])
+  @@index([status, slaDueAt])
+  @@index([orderedAt])
+  @@index([warehouseId, orderedAt])
+  @@index([warehouseId, shippedAt])
+  @@index([warehouseId, cancelledAt])
+  @@map("sales_orders")
+}
+
+model SalesOrderLine {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  salesOrderId   String   @db.Uuid
+  lineNo         Int
+  skuId          String   @db.Uuid
+  externalLineId String?
+  qtyOrdered     Decimal  @db.Decimal(14, 3)
+  qtyAllocated   Decimal  @default(0) @db.Decimal(14, 3)
+  qtyPicked      Decimal  @default(0) @db.Decimal(14, 3)
+  qtyPacked      Decimal  @default(0) @db.Decimal(14, 3)
+  qtyShipped     Decimal  @default(0) @db.Decimal(14, 3)
+  qtyCancelled   Decimal  @default(0) @db.Decimal(14, 3)
+  unitPrice      Decimal  @default(0) @db.Decimal(18, 4)
+  lineTotal      Decimal  @default(0) @db.Decimal(18, 2)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  salesOrder    SalesOrder        @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  sku           Sku               @relation(fields: [skuId], references: [id])
+  allocations   StockAllocation[]
+  pickTasks     PickTask[]
+  packageItems  PackageItem[]
+  serialNumbers SerialNumber[]
+  rmaLines      RmaLine[]
+
+  @@unique([salesOrderId, lineNo])
+  @@index([skuId])
+  @@map("sales_order_lines")
+}
+
+model PickWave {
+  id          String         @id @default(uuid(7)) @db.Uuid
+  waveNumber  String         @unique
+  warehouseId String         @db.Uuid
+  strategy    PickStrategy   @default(WAVE)
+  status      PickWaveStatus @default(OPEN)
+  releasedAt  DateTime?
+  completedAt DateTime?
+  notes       String?
+  createdById String?        @db.Uuid
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+  createdBy User?     @relation("WaveCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  tasks PickTask[]
+
+  @@index([warehouseId, status])
+  @@map("pick_waves")
+}
+
+model PickTask {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  taskNumber       String         @unique
+  warehouseId      String         @db.Uuid
+  waveId           String?        @db.Uuid
+  salesOrderId     String         @db.Uuid
+  salesOrderLineId String         @db.Uuid
+  allocationId     String?        @unique @db.Uuid
+  skuId            String         @db.Uuid
+  batchId          String         @db.Uuid
+  binId            String         @db.Uuid
+  qtyToPick        Decimal        @db.Decimal(14, 3)
+  qtyPicked        Decimal        @default(0) @db.Decimal(14, 3)
+  qtyShort         Decimal        @default(0) @db.Decimal(14, 3)
+  /// Position on the optimised walking route within the wave / batch.
+  routeSequence    Int            @default(0)
+  status           PickTaskStatus @default(PENDING)
+  /// True when the picker confirmed the bin and item with a barcode scan.
+  scanVerified     Boolean        @default(false)
+  assignedToId     String?        @db.Uuid
+  assignedAt       DateTime?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  warehouse      Warehouse        @relation(fields: [warehouseId], references: [id])
+  wave           PickWave?        @relation(fields: [waveId], references: [id], onDelete: SetNull)
+  salesOrder     SalesOrder       @relation(fields: [salesOrderId], references: [id])
+  salesOrderLine SalesOrderLine   @relation(fields: [salesOrderLineId], references: [id])
+  allocation     StockAllocation? @relation(fields: [allocationId], references: [id], onDelete: SetNull)
+  sku            Sku              @relation(fields: [skuId], references: [id])
+  batch          Batch            @relation(fields: [batchId], references: [id])
+  bin            Bin              @relation(fields: [binId], references: [id])
+  assignedTo     User?            @relation("PickAssignedTo", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  @@index([warehouseId, status])
+  @@index([waveId, routeSequence])
+  @@index([assignedToId, status])
+  @@index([salesOrderId])
+  @@index([completedAt])
+  @@map("pick_tasks")
+}
+
+model Package {
+  id            String        @id @default(uuid(7)) @db.Uuid
+  packageNumber String        @unique
+  warehouseId   String        @db.Uuid
+  salesOrderId  String        @db.Uuid
+  shipmentId    String?       @db.Uuid
+  status        PackageStatus @default(OPEN)
+  weightKg      Decimal?      @db.Decimal(10, 3)
+  lengthCm      Decimal?      @db.Decimal(8, 2)
+  widthCm       Decimal?      @db.Decimal(8, 2)
+  heightCm      Decimal?      @db.Decimal(8, 2)
+  /// All items confirmed by barcode scan before the carton was closed.
+  scanVerified  Boolean       @default(false)
+  packedById    String?       @db.Uuid
+  packedAt      DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  warehouse  Warehouse  @relation(fields: [warehouseId], references: [id])
+  salesOrder SalesOrder @relation(fields: [salesOrderId], references: [id])
+  shipment   Shipment?  @relation(fields: [shipmentId], references: [id], onDelete: SetNull)
+  packedBy   User?      @relation("PackagePackedBy", fields: [packedById], references: [id], onDelete: SetNull)
+
+  items PackageItem[]
+
+  @@index([salesOrderId])
+  @@index([warehouseId, status])
+  @@map("packages")
+}
+
+model PackageItem {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  packageId        String    @db.Uuid
+  salesOrderLineId String    @db.Uuid
+  skuId            String    @db.Uuid
+  batchId          String?   @db.Uuid
+  serialNumberId   String?   @db.Uuid
+  qty              Decimal   @db.Decimal(14, 3)
+  scannedAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  package        Package        @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  salesOrderLine SalesOrderLine @relation(fields: [salesOrderLineId], references: [id])
+  sku            Sku            @relation(fields: [skuId], references: [id])
+  batch          Batch?         @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  serialNumber   SerialNumber?  @relation(fields: [serialNumberId], references: [id], onDelete: SetNull)
+
+  @@index([packageId])
+  @@index([salesOrderLineId])
+  @@map("package_items")
+}
+
+model Shipment {
+  id                String         @id @default(uuid(7)) @db.Uuid
+  shipmentNumber    String         @unique
+  warehouseId       String         @db.Uuid
+  salesOrderId      String         @db.Uuid
+  courierId         String         @db.Uuid
+  manifestId        String?        @db.Uuid
+  status            ShipmentStatus @default(PENDING)
+  /// Air waybill / tracking number. Unique when present.
+  awbNumber         String?        @unique
+  serviceLevel      String?
+  weightKg          Decimal?       @db.Decimal(10, 3)
+  shippingCost      Decimal        @default(0) @db.Decimal(18, 2)
+  currency          String         @default("USD")
+  labelUrl          String?
+  tmsRateQuoteId    String?
+  tmsBookingRef     String?
+  pickupScheduledAt DateTime?
+  handedOverAt      DateTime?
+  shippedAt         DateTime?
+  deliveredAt       DateTime?
+  podUrl            String?
+  podSignedBy       String?
+  podAt             DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  warehouse  Warehouse         @relation(fields: [warehouseId], references: [id])
+  salesOrder SalesOrder        @relation(fields: [salesOrderId], references: [id])
+  courier    Courier           @relation(fields: [courierId], references: [id])
+  manifest   DispatchManifest? @relation(fields: [manifestId], references: [id], onDelete: SetNull)
+
+  packages       Package[]
+  trackingEvents ShipmentTrackingEvent[]
+  serialNumbers  SerialNumber[]
+
+  @@index([warehouseId, status])
+  @@index([salesOrderId])
+  @@index([manifestId])
+  @@index([courierId, status])
+  @@map("shipments")
+}
+
+model ShipmentTrackingEvent {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  shipmentId      String   @db.Uuid
+  /// Carrier / TMS event id; makes inbound tracking webhooks idempotent.
+  externalEventId String?
+  status          String
+  description     String?
+  location        String?
+  occurredAt      DateTime
+  source          String   @default("TMS")
+  rawPayload      Json?
+  createdAt       DateTime @default(now())
+
+  shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  @@unique([shipmentId, externalEventId])
+  @@index([shipmentId, occurredAt])
+  @@map("shipment_tracking_events")
+}
+
+model DispatchManifest {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  manifestNumber String         @unique
+  warehouseId    String         @db.Uuid
+  courierId      String         @db.Uuid
+  status         ManifestStatus @default(OPEN)
+  driverName     String?
+  vehiclePlate   String?
+  /// Courier representative who signed for the parcels.
+  receivedByName String?
+  signatureData  String?
+  closedAt       DateTime?
+  handedOverAt   DateTime?
+  createdById    String?        @db.Uuid
+  handedOverById String?        @db.Uuid
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  warehouse    Warehouse @relation(fields: [warehouseId], references: [id])
+  courier      Courier   @relation(fields: [courierId], references: [id])
+  createdBy    User?     @relation("ManifestCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  handedOverBy User?     @relation("ManifestHandedOverBy", fields: [handedOverById], references: [id], onDelete: SetNull)
+
+  shipments Shipment[]
+
+  @@index([warehouseId, status])
+  @@index([courierId, status])
+  @@map("dispatch_manifests")
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  REVERSE LOGISTICS (RMA)
+// ════════════════════════════════════════════════════════════════════════════
+
+model Rma {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  rmaNumber       String    @unique
+  warehouseId     String    @db.Uuid
+  salesOrderId    String?   @db.Uuid
+  status          RmaStatus @default(RMA_PENDING)
+  reason          RmaReason
+  customerName    String
+  customerEmail   String?
+  customerPhone   String?
+  /// Return id in the marketplace / customer service system.
+  externalRef     String?
+  requestedAt     DateTime  @default(now())
+  authorizedAt    DateTime?
+  receivedAt      DateTime?
+  completedAt     DateTime?
+  resolutionNotes String?
+  createdById     String?   @db.Uuid
+  authorizedById  String?   @db.Uuid
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  warehouse    Warehouse   @relation(fields: [warehouseId], references: [id])
+  salesOrder   SalesOrder? @relation(fields: [salesOrderId], references: [id], onDelete: SetNull)
+  createdBy    User?       @relation("RmaCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  authorizedBy User?       @relation("RmaAuthorizedBy", fields: [authorizedById], references: [id], onDelete: SetNull)
+
+  lines RmaLine[]
+
+  @@index([warehouseId, status])
+  @@index([salesOrderId])
+  @@index([warehouseId, requestedAt])
+  @@map("rmas")
+}
+
+model RmaLine {
+  id                    String         @id @default(uuid(7)) @db.Uuid
+  rmaId                 String         @db.Uuid
+  lineNo                Int
+  salesOrderLineId      String?        @db.Uuid
+  skuId                 String         @db.Uuid
+  batchId               String?        @db.Uuid
+  serialNumberId        String?        @db.Uuid
+  qtyRequested          Decimal        @db.Decimal(14, 3)
+  qtyReceived           Decimal        @default(0) @db.Decimal(14, 3)
+  qtyRestocked          Decimal        @default(0) @db.Decimal(14, 3)
+  qtyReturnedToSupplier Decimal        @default(0) @db.Decimal(14, 3)
+  qtyWrittenOff         Decimal        @default(0) @db.Decimal(14, 3)
+  disposition           RmaDisposition @default(PENDING)
+  inspectionNotes       String?
+  inspectedById         String?        @db.Uuid
+  inspectedAt           DateTime?
+  restockBinId          String?        @db.Uuid
+  /// Supplier the goods go back to when disposition = RETURN_TO_SUPPLIER.
+  supplierId            String?        @db.Uuid
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  rma            Rma             @relation(fields: [rmaId], references: [id], onDelete: Cascade)
+  salesOrderLine SalesOrderLine? @relation(fields: [salesOrderLineId], references: [id], onDelete: SetNull)
+  sku            Sku             @relation(fields: [skuId], references: [id])
+  batch          Batch?          @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  serialNumber   SerialNumber?   @relation(fields: [serialNumberId], references: [id], onDelete: SetNull)
+  inspectedBy    User?           @relation("RmaLineInspectedBy", fields: [inspectedById], references: [id], onDelete: SetNull)
+  restockBin     Bin?            @relation(fields: [restockBinId], references: [id], onDelete: SetNull)
+  supplier       Supplier?       @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+
+  @@unique([rmaId, lineNo])
+  @@index([skuId])
+  @@map("rma_lines")
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  ACCOUNTING JOURNALS (GRNI · COGS · Inventory adjustment)
+// ════════════════════════════════════════════════════════════════════════════
+
+model JournalEntry {
+  id                String        @id @default(uuid(7)) @db.Uuid
+  entryNumber       String        @unique
+  type              JournalType
+  status            JournalStatus @default(PENDING)
+  warehouseId       String        @db.Uuid
+  entryDate         DateTime      @db.Date
+  referenceType     ReferenceType
+  referenceId       String?       @db.Uuid
+  referenceNo       String?
+  currency          String        @default("USD")
+  totalAmount       Decimal       @default(0) @db.Decimal(18, 2)
+  description       String?
+  /// OutboxEvent that carries this journal to the accounting system.
+  outboxEventId     String?       @db.Uuid
+  postedAt          DateTime?
+  externalJournalId String?
+  failureReason     String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  warehouse Warehouse     @relation(fields: [warehouseId], references: [id])
+  lines     JournalLine[]
+
+  @@index([type, entryDate])
+  @@index([warehouseId, entryDate])
+  @@index([referenceType, referenceId])
+  @@index([status])
+  @@map("journal_entries")
+}
+
+model JournalLine {
+  id             String  @id @default(uuid(7)) @db.Uuid
+  journalEntryId String  @db.Uuid
+  lineNo         Int
+  accountCode    String
+  accountName    String?
+  debit          Decimal @default(0) @db.Decimal(18, 2)
+  credit         Decimal @default(0) @db.Decimal(18, 2)
+  skuId          String? @db.Uuid
+  description    String?
+
+  journalEntry JournalEntry @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  sku          Sku?         @relation(fields: [skuId], references: [id], onDelete: SetNull)
+
+  @@unique([journalEntryId, lineNo])
+  @@index([accountCode])
+  @@map("journal_lines")
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  INTEGRATION HUB — API KEYS, WEBHOOKS, TRANSACTIONAL OUTBOX, IDEMPOTENCY
+// ════════════════════════════════════════════════════════════════════════════
+
+/// Credentials for systems calling INTO the WMS (/api/v1/…). Only a SHA-256 hash
+/// of the secret is stored; keyPrefix is the lookup handle shown in the UI.
+model ApiKey {
+  id                 String            @id @default(uuid(7)) @db.Uuid
+  name               String
+  system             IntegrationSystem
+  keyPrefix          String            @unique
+  keyHash            String            @unique
+  scopes             String[]          @default([])
+  /// Sales channel codes this key may touch (orders, stock, shipments of those channels). Empty = every channel.
+  allowedChannels    String[]          @default([])
+  isActive           Boolean           @default(true)
+  rateLimitPerMinute Int               @default(600)
+  expiresAt          DateTime?
+  revokedAt          DateTime?
+  lastUsedAt         DateTime?
+  lastUsedIp         String?
+  createdById        String?           @db.Uuid
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  createdBy User? @relation("ApiKeyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([system, isActive])
+  @@map("api_keys")
+}
+
+/// A subscriber URL for outbound events. The signing secret is stored encrypted
+/// (AES-256-GCM, ENCRYPTION_KEY) because HMAC-SHA256 needs the raw value.
+model WebhookEndpoint {
+  id                  String            @id @default(uuid(7)) @db.Uuid
+  name                String
+  system              IntegrationSystem
+  url                 String
+  /// Event types this endpoint receives, e.g. grn.created, order.shipped.
+  subscribedEvents    String[]          @default([])
+  signingSecretEnc    String
+  isActive            Boolean           @default(true)
+  timeoutMs           Int               @default(10000)
+  maxAttempts         Int               @default(8)
+  /// Extra static headers (e.g. a partner API key) merged into each request.
+  headers             Json?
+  consecutiveFailures Int               @default(0)
+  lastSuccessAt       DateTime?
+  lastFailureAt       DateTime?
+  /// Circuit breaker: set when the endpoint is auto-disabled after repeated failure.
+  disabledAt          DateTime?
+  disabledReason      String?
+  createdById         String?           @db.Uuid
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  createdBy  User?             @relation("EndpointCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  deliveries WebhookDelivery[]
+
+  @@index([system, isActive])
+  @@map("webhook_endpoints")
+}
+
+/// Transactional outbox: written in the same DB transaction as the business
+/// change. A poller claims PENDING rows (FOR UPDATE SKIP LOCKED), fans them out
+/// to matching endpoints as WebhookDelivery rows + BullMQ jobs, then marks them
+/// PUBLISHED.
+model OutboxEvent {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  aggregateType String
+  aggregateId   String
+  eventType     String
+  eventVersion  Int          @default(1)
+  payload       Json
+  status        OutboxStatus @default(PENDING)
+  attempts      Int          @default(0)
+  /// Earliest time the poller may pick the row up (supports delayed retries).
+  availableAt   DateTime     @default(now())
+  lockedAt      DateTime?
+  lockedBy      String?
+  publishedAt   DateTime?
+  lastError     String?
+  correlationId String?
+  /// Deterministic business key (e.g. grn.created:<grnId>) preventing duplicate events.
+  dedupeKey     String?      @unique
+  warehouseId   String?      @db.Uuid
+  createdAt     DateTime     @default(now())
+
+  deliveries WebhookDelivery[]
+
+  @@index([status, availableAt])
+  @@index([aggregateType, aggregateId])
+  @@index([eventType, createdAt])
+  @@map("outbox_events")
+}
+
+/// One delivery attempt chain of one outbox event to one endpoint. status = DEAD
+/// is the Dead Letter Queue: it can be inspected and replayed from the UI.
+model WebhookDelivery {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  outboxEventId    String         @db.Uuid
+  endpointId       String         @db.Uuid
+  status           DeliveryStatus @default(PENDING)
+  attemptCount     Int            @default(0)
+  maxAttempts      Int            @default(8)
+  nextAttemptAt    DateTime?
+  lastAttemptAt    DateTime?
+  lastHttpStatus   Int?
+  lastError        String?
+  deliveredAt      DateTime?
+  deadLetteredAt   DateTime?
+  deadLetterReason String?
+  replayedAt       DateTime?
+  replayedById     String?        @db.Uuid
+  bullJobId        String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  outboxEvent OutboxEvent     @relation(fields: [outboxEventId], references: [id], onDelete: Cascade)
+  endpoint    WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Restrict)
+  replayedBy  User?           @relation("DeliveryReplayedBy", fields: [replayedById], references: [id], onDelete: SetNull)
+
+  attempts WebhookDeliveryAttempt[]
+
+  @@unique([outboxEventId, endpointId])
+  @@index([createdAt])
+  @@index([status, nextAttemptAt])
+  @@index([endpointId, status])
+  @@index([deadLetteredAt])
+  @@map("webhook_deliveries")
+}
+
+model WebhookDeliveryAttempt {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  deliveryId      String   @db.Uuid
+  attemptNo       Int
+  startedAt       DateTime @default(now())
+  durationMs      Int?
+  httpStatus      Int?
+  success         Boolean  @default(false)
+  error           String?
+  responseSnippet String?  @db.VarChar(2000)
+
+  delivery WebhookDelivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+
+  @@unique([deliveryId, attemptNo])
+  @@index([startedAt])
+  @@map("webhook_delivery_attempts")
+}
+
+/// Idempotency-Key store for inbound API calls. The same (principal, key) with
+/// the same requestHash replays the stored response; a different hash is a 422.
+model IdempotencyLog {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  /// API key id (or other caller identity) that owns the key.
+  principal      String
+  key            String
+  /// "METHOD /path" the key was first used on.
+  scope          String
+  requestHash    String
+  status         IdempotencyStatus @default(IN_PROGRESS)
+  responseStatus Int?
+  responseBody   Json?
+  /// In-progress lock expiry so a crashed request does not block retries forever.
+  lockedUntil    DateTime?
+  createdAt      DateTime          @default(now())
+  completedAt    DateTime?
+  expiresAt      DateTime
+
+  @@unique([principal, key])
+  @@index([expiresAt])
+  @@map("idempotency_logs")
+}
+
+/// Cursor / checkpoint per integration resource (e.g. ERP SKU sync).
+model IntegrationSyncState {
+  id           String            @id @default(uuid(7)) @db.Uuid
+  system       IntegrationSystem
+  resource     String
+  cursor       String?
+  lastSyncedAt DateTime?
+  lastStatus   String?
+  lastError    String?
+  updatedAt    DateTime          @updatedAt
+
+  @@unique([system, resource])
+  @@map("integration_sync_states")
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  AUDIT & LABOR
+// ════════════════════════════════════════════════════════════════════════════
+
+/// Immutable audit trail. Actor identity is snapshotted (email, role) so history
+/// stays meaningful if a user is later renamed or deactivated.
+model AuditLog {
+  id          String      @id @default(uuid(7)) @db.Uuid
+  occurredAt  DateTime    @default(now())
+  userId      String?     @db.Uuid
+  userEmail   String?
+  userRole    Role?
+  apiKeyId    String?     @db.Uuid
+  source      AuditSource @default(UI)
+  warehouseId String?     @db.Uuid
+  /// Verb in dotted form, e.g. sku.update, grn.create, stock_count.approve.
+  action      String
+  entityType  String
+  entityId    String?
+  before      Json?
+  after       Json?
+  metadata    Json?
+  ipAddress   String?
+  userAgent   String?
+  requestId   String?
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([occurredAt])
+  @@index([entityType, entityId])
+  @@index([userId, occurredAt])
+  @@index([action, occurredAt])
+  @@index([warehouseId, occurredAt])
+  @@map("audit_logs")
+}
+
+/// Timed activity records feeding the labor KPI dashboards (speed, accuracy).
+model LaborLog {
+  id              String         @id @default(uuid(7)) @db.Uuid
+  userId          String         @db.Uuid
+  warehouseId     String         @db.Uuid
+  activity        LaborActivity
+  referenceType   ReferenceType?
+  referenceId     String?        @db.Uuid
+  startedAt       DateTime
+  endedAt         DateTime?
+  durationSeconds Int?
+  /// Units processed (lines picked, cartons packed, bins counted…).
+  units           Decimal        @default(0) @db.Decimal(14, 3)
+  errors          Int            @default(0)
+  createdAt       DateTime       @default(now())
+
+  user      User      @relation(fields: [userId], references: [id])
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+
+  @@index([userId, startedAt])
+  @@index([warehouseId, activity, startedAt])
+  @@index([warehouseId, startedAt])
+  @@map("labor_logs")
+}
