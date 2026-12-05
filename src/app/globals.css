@@ -188,6 +188,42 @@
   mask-image: radial-gradient(circle at 50% 45%, #000 0%, transparent 70%);
 }
 
+/*
+ * Orbiting data-point nodes on the sign-in brand panel. Each ring has a wrapper the size of the ring
+ * that turns about its centre; the node sits on the wrapper's top edge, so it travels along the ring.
+ * The base transform is the resting position (upper left), which reduced-motion users keep.
+ */
+.auth-orbit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin-top: calc(var(--orbit-size) / -2);
+  margin-left: calc(var(--orbit-size) / -2);
+  width: var(--orbit-size);
+  height: var(--orbit-size);
+  transform: rotate(var(--orbit-start));
+  animation: auth-orbit-turn var(--orbit-duration) linear infinite;
+  animation-direction: var(--orbit-direction, normal);
+  will-change: transform;
+}
+.auth-orbit-node {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%);
+}
+@keyframes auth-orbit-turn {
+  to {
+    transform: rotate(calc(var(--orbit-start) + 360deg));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-orbit {
+    animation: none;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

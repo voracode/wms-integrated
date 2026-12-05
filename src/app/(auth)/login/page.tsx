@@ -1,6 +1,7 @@
 import { CheckCircle2, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import type { CSSProperties } from "react";
 
 import { BrandLogo } from "@/components/brand/brand-mark";
 import { FlagLanguagePicker } from "@/components/shell/flag-language-picker";
@@ -29,12 +30,21 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div className="auth-hero-dots absolute inset-0" aria-hidden />
         <div className="absolute top-1/2 left-1/2 size-[35rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-white/15" aria-hidden />
         <div className="absolute top-1/2 left-1/2 size-[25rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/12" aria-hidden />
-        {/* A small amber node on the inner ring, the logo's data-point motif. */}
-        <span
+        {/* Orbiting nodes, the logo's data-point motif: amber on the inner ring (clockwise), teal on the outer ring (counter-clockwise, slower). */}
+        <div
           aria-hidden
-          className="absolute top-1/2 left-1/2 -mt-1.5 -ml-1.5 size-3 rounded-full bg-brand-amber shadow-[0_0_18px_4px_rgba(230,140,45,0.45)]"
-          style={{ transform: "translate(-8.84rem, -8.84rem)" }}
-        />
+          className="auth-orbit"
+          style={{ "--orbit-size": "25rem", "--orbit-start": "-45deg", "--orbit-duration": "28s" } as CSSProperties}
+        >
+          <span className="auth-orbit-node size-3 bg-brand-amber shadow-[0_0_18px_4px_rgba(230,140,45,0.45)]" />
+        </div>
+        <div
+          aria-hidden
+          className="auth-orbit"
+          style={{ "--orbit-size": "35rem", "--orbit-start": "130deg", "--orbit-duration": "64s", "--orbit-direction": "reverse" } as CSSProperties}
+        >
+          <span className="auth-orbit-node size-2 bg-[#2bb3a0] shadow-[0_0_14px_3px_rgba(43,179,160,0.4)]" />
+        </div>
 
         <div className="relative flex flex-col items-center gap-9 px-10">
           <BrandLogo variant="dark" name={logoName} className="w-[22rem]" />
