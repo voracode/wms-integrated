@@ -112,7 +112,7 @@ export default async function AbcPage({ searchParams }: { searchParams: Promise<
             )}
           >
             <span aria-hidden className={cn("absolute inset-x-0 top-0 h-[3px]", KPI_ACCENTS[CLASS_ACCENT[abc]].bar)} />
-            <CardHeader className="flex-row items-center justify-between gap-2 px-5">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 px-5">
               <CardTitle className="flex items-center gap-2 text-base">
                 <span aria-hidden>
                   <AbcBadge abc={abc} />

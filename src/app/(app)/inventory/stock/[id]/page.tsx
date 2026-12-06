@@ -156,7 +156,7 @@ export default async function SkuStockPage({ params }: Props) {
 
       {canLedger && recent.length > 0 && (
         <Card className="gap-0 overflow-hidden py-0">
-          <CardHeader className="flex-row items-center justify-between border-b py-4">
+          <CardHeader className="flex flex-row items-center justify-between border-b py-4">
             <CardTitle className="text-base">{t("recentMovements")}</CardTitle>
             <Link href={`/inventory/ledger?q=${encodeURIComponent(sku.code)}`} className="text-sm font-medium text-primary hover:underline">
               {t("fullLedger")}

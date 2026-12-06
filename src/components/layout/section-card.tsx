@@ -23,7 +23,7 @@ export function SectionCard({
 }) {
   return (
     <Card style={rise(index)} className={cn("dash-rise gap-3 py-5 transition-shadow hover:shadow-md", className)}>
-      <CardHeader className="flex-row items-start justify-between gap-3 px-5">
+      <CardHeader className="flex flex-row items-start justify-between gap-3 px-5">
         <div className="flex min-w-0 items-start gap-3">
           {Icon && (
             <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-teal/12 text-brand-teal">

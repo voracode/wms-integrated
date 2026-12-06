@@ -35,7 +35,8 @@ export function KpiCard({
     >
       <span aria-hidden className={cn("absolute inset-x-0 top-0 h-[3px]", tone === "danger" ? "bg-destructive" : tone === "warning" ? "bg-warning" : colours.bar)} />
       {rich && <Icon aria-hidden className="pointer-events-none absolute -right-4 -bottom-5 size-24 text-foreground opacity-[0.05]" strokeWidth={1.25} />}
-      <CardHeader className="flex-row items-center justify-between gap-2 px-5">
+      {/* "flex" is needed: CardHeader is a grid, and flex-row alone leaves the icon on a second row. */}
+      <CardHeader className="flex flex-row items-center justify-between gap-2 px-5">
         <CardDescription className="text-sm font-medium">{label}</CardDescription>
         <span className={cn("grid size-9 place-items-center rounded-lg", rich && "ring-1 ring-current/10", tone ? TONE_CLASSES[tone] : colours.chip)}>
           <Icon className="size-[18px]" aria-hidden />
