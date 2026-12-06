@@ -8,7 +8,7 @@ import { Pagination } from "@/components/data/pagination";
 import { SortHeader } from "@/components/data/sort-header";
 import { EmptyState } from "@/components/layout/empty-state";
 import { Notice } from "@/components/layout/notice";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { AutoRefresh } from "@/components/shell/auto-refresh";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -97,10 +97,10 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <AutoRefresh seconds={30} />
-      <PageHeader title={t("title")} description={t("description")} />
+      <PageHero title={t("title")} description={t("description")} />
       <Notice searchParams={raw} />
 
-      <Card className="gap-0 overflow-hidden py-0">
+      <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:1]">
         <CardHeader className="border-b py-4">
           <CardTitle className="text-base">{t("readyTitle")}</CardTitle>
           <p className="text-sm text-muted-foreground">{t("readyHint")}</p>
@@ -138,7 +138,7 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
         )}
       </Card>
 
-      <Card className="gap-0 overflow-hidden py-0">
+      <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:2]">
         <CardHeader className="border-b py-4">
           <CardTitle className="text-base">{t("shipmentsTitle")}</CardTitle>
         </CardHeader>

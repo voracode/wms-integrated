@@ -7,7 +7,7 @@ import { ListToolbar } from "@/components/data/list-toolbar";
 import { Pagination } from "@/components/data/pagination";
 import { EmptyState } from "@/components/layout/empty-state";
 import { Notice } from "@/components/layout/notice";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { AutoRefresh } from "@/components/shell/auto-refresh";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -62,12 +62,12 @@ export default async function PackingListPage({ searchParams }: { searchParams: 
   const multi = scope.ids.length > 1;
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto max-w-5xl space-y-6">
       <AutoRefresh seconds={30} />
-      <PageHeader title={t("title")} description={t("description")} />
+      <PageHero title={t("title")} description={t("description")} />
       <Notice searchParams={raw} />
 
-      <Card className="gap-0 overflow-hidden py-0">
+      <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:1]">
         <div className="border-b p-4">
           <ListToolbar placeholder={t("searchPlaceholder")} />
         </div>

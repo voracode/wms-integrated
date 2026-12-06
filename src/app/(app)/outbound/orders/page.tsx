@@ -9,7 +9,7 @@ import { Pagination } from "@/components/data/pagination";
 import { SortHeader } from "@/components/data/sort-header";
 import { EmptyState } from "@/components/layout/empty-state";
 import { Notice } from "@/components/layout/notice";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { AutoRefresh } from "@/components/shell/auto-refresh";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -122,13 +122,14 @@ export default async function OrdersQueuePage({ searchParams }: { searchParams: 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <AutoRefresh seconds={30} />
-      <PageHeader
+      <PageHero
         title={t("queueTitle")}
         description={t("queueDescription")}
         actions={
           <>
+            {/* The banner is dark, so its buttons are the light secondary ones. */}
             {canPick && (
-              <Button asChild variant="outline">
+              <Button asChild variant="secondary">
                 <Link href="/outbound/picking">
                   <Layers aria-hidden />
                   {t("goToWaves")}
@@ -137,14 +138,14 @@ export default async function OrdersQueuePage({ searchParams }: { searchParams: 
             )}
             {canManage && (
               <form action={allocateWaitingOrdersAction}>
-                <Button type="submit" variant="outline">
+                <Button type="submit" variant="secondary">
                   <RefreshCw aria-hidden />
                   {t("reserveWaiting")}
                 </Button>
               </form>
             )}
             {canManage && (
-              <Button asChild>
+              <Button asChild variant="secondary">
                 <Link href={`${BASE}/new`}>
                   <Plus aria-hidden />
                   {t("new")}
@@ -156,15 +157,15 @@ export default async function OrdersQueuePage({ searchParams }: { searchParams: 
       />
       <Notice searchParams={raw} />
 
-      <section aria-label={t("kpiLabel")} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <KpiCard icon={ClipboardList} label={t("kpis.open")} value={formatQuantity(openCount, locale)} hint={t("kpis.openHint")} />
-        <KpiCard icon={Timer} label={t("kpis.atRisk")} value={formatQuantity(atRiskCount, locale)} hint={t("kpis.atRiskHint", { minutes: atRiskMinutes })} tone={atRiskCount > 0 ? "warning" : undefined} accent="amber" />
-        <KpiCard icon={TriangleAlert} label={t("kpis.breached")} value={formatQuantity(breachedCount, locale)} hint={t("kpis.breachedHint")} tone={breachedCount > 0 ? "danger" : undefined} />
-        <KpiCard icon={Hourglass} label={t("kpis.waiting")} value={formatQuantity(waitingCount, locale)} hint={t("kpis.waitingHint")} accent="amber" />
-        <KpiCard icon={Footprints} label={t("kpis.picking")} value={formatQuantity(pickingCount, locale)} hint={t("kpis.pickingHint")} accent="teal" />
+      <section aria-label={t("kpiLabel")} className="dash-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <KpiCard rich icon={ClipboardList} label={t("kpis.open")} value={formatQuantity(openCount, locale)} hint={t("kpis.openHint")} />
+        <KpiCard rich icon={Timer} label={t("kpis.atRisk")} value={formatQuantity(atRiskCount, locale)} hint={t("kpis.atRiskHint", { minutes: atRiskMinutes })} tone={atRiskCount > 0 ? "warning" : undefined} accent="amber" />
+        <KpiCard rich icon={TriangleAlert} label={t("kpis.breached")} value={formatQuantity(breachedCount, locale)} hint={t("kpis.breachedHint")} tone={breachedCount > 0 ? "danger" : undefined} />
+        <KpiCard rich icon={Hourglass} label={t("kpis.waiting")} value={formatQuantity(waitingCount, locale)} hint={t("kpis.waitingHint")} accent="amber" />
+        <KpiCard rich icon={Footprints} label={t("kpis.picking")} value={formatQuantity(pickingCount, locale)} hint={t("kpis.pickingHint")} accent="teal" />
       </section>
 
-      <Card className="gap-0 overflow-hidden py-0">
+      <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:6]">
         <div className="border-b p-4">
           <ListToolbar
             placeholder={t("searchPlaceholder")}

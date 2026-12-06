@@ -7,7 +7,7 @@ import { ActionForm, FieldSelect, FieldTextarea } from "@/components/forms/actio
 import { FormSection } from "@/components/forms/form-section";
 import { EmptyState } from "@/components/layout/empty-state";
 import { Notice } from "@/components/layout/notice";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { AutoRefresh } from "@/components/shell/auto-refresh";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -105,10 +105,10 @@ export default async function PickingPage({ searchParams }: { searchParams: Prom
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <AutoRefresh seconds={30} />
-      <PageHeader title={t("title")} description={t("description")} />
+      <PageHero title={t("title")} description={t("description")} />
       <Notice searchParams={raw} />
 
-      <Card className="items-center gap-4 border-2 border-brand-teal/40 bg-brand-teal/5 py-8 text-center">
+      <Card className="dash-rise items-center gap-4 border-2 border-brand-teal/40 bg-gradient-to-br from-brand-teal/10 to-card py-8 text-center [--i:1]">
         <CardContent className="w-full max-w-md space-y-3">
           <p className="text-sm text-muted-foreground" aria-live="polite">
             {t("waitingTasks", { count: waiting + mine.length })}
@@ -123,7 +123,7 @@ export default async function PickingPage({ searchParams }: { searchParams: Prom
       </Card>
 
       {mine.length > 0 && (
-        <Card className="gap-0 overflow-hidden py-0">
+        <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:2]">
           <CardHeader className="border-b py-4">
             <CardTitle className="text-base">{t("myTasks")}</CardTitle>
           </CardHeader>
@@ -151,7 +151,7 @@ export default async function PickingPage({ searchParams }: { searchParams: Prom
 
       {canManage && (
         <section aria-labelledby="waves-title" className="space-y-6">
-          <Card className="gap-0 overflow-hidden py-0">
+          <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:3]">
             <CardHeader className="border-b py-4">
               <CardTitle id="waves-title" className="flex items-center gap-2 text-base">
                 <Layers className="size-4 text-brand-teal" aria-hidden />

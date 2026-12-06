@@ -10,7 +10,7 @@ import { Pagination } from "@/components/data/pagination";
 import { SortHeader } from "@/components/data/sort-header";
 import { EmptyState } from "@/components/layout/empty-state";
 import { Notice } from "@/components/layout/notice";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { AutoRefresh } from "@/components/shell/auto-refresh";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -79,7 +79,7 @@ export default async function ManifestsPage({ searchParams }: { searchParams: Pr
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <AutoRefresh seconds={30} />
-      <PageHeader title={t("title")} description={t("description")} />
+      <PageHero title={t("title")} description={t("description")} />
       <Notice searchParams={raw} />
 
       <ActionForm action={createManifestAction} submitLabel={t("create")}>
@@ -96,7 +96,7 @@ export default async function ManifestsPage({ searchParams }: { searchParams: Pr
         </FormSection>
       </ActionForm>
 
-      <Card className="gap-0 overflow-hidden py-0">
+      <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:2]">
         <div className="border-b p-4">
           <ListToolbar placeholder={t("searchPlaceholder")} filters={[{ name: "status", label: tc("status"), options: Object.values(ManifestStatus).map((s) => ({ value: s, label: tStatus(s) })) }]} />
         </div>
