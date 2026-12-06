@@ -2,7 +2,7 @@ import { ShieldAlert } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { Card, CardContent } from "@/components/ui/card";
 import { requireSession } from "@/lib/rbac/guards";
 
@@ -22,11 +22,11 @@ export default async function PasswordPage() {
   const t = await getTranslations("account");
 
   return (
-    <div className="mx-auto max-w-xl">
-      <PageHeader title={t("passwordTitle")} description={t("passwordDescription")} />
+    <div className="mx-auto max-w-3xl space-y-6">
+      <PageHero title={t("passwordTitle")} description={t("passwordDescription")} />
 
       {session.user.mustChangePassword && (
-        <div role="status" className="mb-6 flex items-start gap-3 rounded-lg border border-warning/35 bg-warning/10 px-4 py-3 text-warning">
+        <div role="status" className="dash-rise flex max-w-xl items-start gap-3 rounded-lg border border-warning/35 bg-warning/10 px-4 py-3 text-warning [--i:1]">
           <ShieldAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
           <div className="space-y-1">
             <p className="font-semibold">{t("mustChangeTitle")}</p>
@@ -35,7 +35,8 @@ export default async function PasswordPage() {
         </div>
       )}
 
-      <Card>
+      {/* The form stays narrow for readability; the banner above spans the full width of the page. */}
+      <Card className="dash-rise max-w-xl [--i:2]">
         <CardContent>
           <PasswordForm action={changePasswordAction} email={session.user.email ?? ""} />
         </CardContent>
