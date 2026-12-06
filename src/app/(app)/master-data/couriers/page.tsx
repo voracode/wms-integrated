@@ -8,7 +8,7 @@ import { Pagination } from "@/components/data/pagination";
 import { SortHeader } from "@/components/data/sort-header";
 import { EmptyState } from "@/components/layout/empty-state";
 import { Notice } from "@/components/layout/notice";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -71,13 +71,14 @@ export default async function CouriersPage({ searchParams }: { searchParams: Pro
   const filtered = !!q || !!filters.status;
 
   return (
-    <div className="mx-auto max-w-7xl">
-      <PageHeader
+    <div className="mx-auto max-w-7xl space-y-6">
+      <PageHero
         title={t("title")}
         description={t("description")}
         actions={
           canManage && (
-            <Button asChild>
+            // The banner is dark, so its button is the light secondary one.
+            <Button asChild variant="secondary">
               <Link href={`${BASE}/new`}>
                 <Plus aria-hidden />
                 {t("new")}
@@ -88,7 +89,7 @@ export default async function CouriersPage({ searchParams }: { searchParams: Pro
       />
       <Notice searchParams={raw} />
 
-      <Card className="gap-0 overflow-hidden py-0">
+      <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:1]">
         <div className="border-b p-4">
           <ListToolbar
             placeholder={t("searchPlaceholder")}

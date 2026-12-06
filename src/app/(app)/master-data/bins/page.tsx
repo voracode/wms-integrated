@@ -9,7 +9,7 @@ import { Pagination } from "@/components/data/pagination";
 import { SortHeader } from "@/components/data/sort-header";
 import { EmptyState } from "@/components/layout/empty-state";
 import { Notice } from "@/components/layout/notice";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -94,25 +94,26 @@ export default async function BinsPage({ searchParams }: { searchParams: Promise
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <PageHeader
+      <PageHero
         title={t("title")}
         description={scope.current ? t("descriptionFor", { warehouse: scope.current.name }) : t("description")}
         actions={
           canManage && (
             <>
-              <Button asChild variant="outline">
+              {/* The banner is dark, so its buttons are the light secondary ones. */}
+              <Button asChild variant="secondary">
                 <Link href={`${BASE}/zones/new`}>
                   <Layers aria-hidden />
                   {t("newZone")}
                 </Link>
               </Button>
-              <Button asChild variant="outline">
+              <Button asChild variant="secondary">
                 <Link href={`${BASE}/generate`}>
                   <Wand2 aria-hidden />
                   {t("generate")}
                 </Link>
               </Button>
-              <Button asChild>
+              <Button asChild variant="secondary">
                 <Link href={`${BASE}/new`}>
                   <Plus aria-hidden />
                   {t("new")}
@@ -130,14 +131,17 @@ export default async function BinsPage({ searchParams }: { searchParams: Promise
         </p>
       )}
 
-      <section aria-label={t("zones")} className="space-y-2">
-        <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">{t("zones")}</h2>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <section aria-label={t("zones")} className="space-y-3">
+        <h2 className="flex items-center gap-2.5 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+          <span aria-hidden className="h-4 w-1 rounded-full bg-gradient-to-b from-brand-navy via-brand-teal to-brand-amber" />
+          {t("zones")}
+        </h2>
+        <ul className="dash-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {zones.map((zone) => (
-            <li key={zone.id}>
+            <li key={zone.id} className="dash-rise">
               <Link
                 href={`${BASE}/zones/${zone.id}`}
-                className="block rounded-xl border bg-card px-4 py-3 transition-colors hover:border-ring hover:bg-muted/40"
+                className="block rounded-xl border bg-gradient-to-br from-brand-teal/[0.07] to-card px-4 py-3 shadow-sm transition hover:-translate-y-0.5 hover:border-ring hover:shadow-md"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-sm font-semibold">
@@ -160,7 +164,7 @@ export default async function BinsPage({ searchParams }: { searchParams: Promise
         </ul>
       </section>
 
-      <Card className="gap-0 overflow-hidden py-0">
+      <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:3]">
         <div className="border-b p-4">
           <ListToolbar
             placeholder={t("searchPlaceholder")}
