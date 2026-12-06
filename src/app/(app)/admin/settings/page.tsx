@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { Field, FieldCheckbox } from "@/components/forms/action-form";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { currentActor } from "@/lib/actions/actor";
@@ -96,22 +96,23 @@ export default async function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-8">
-      <PageHeader title={t("title")} description={t("description")} className="mb-0" />
+      <PageHero title={t("title")} description={t("description")} />
 
       {GROUP_ORDER.map((group) => {
         const inGroup = rows.filter((row) => row.definition.group === group);
         if (inGroup.length === 0) return null;
         return (
           <section key={group} aria-labelledby={`group-${group}`} className="space-y-4">
-            <h2 id={`group-${group}`} className="text-lg font-semibold tracking-tight">
+            <h2 id={`group-${group}`} className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
+              <span aria-hidden className="h-5 w-1 rounded-full bg-gradient-to-b from-brand-navy via-brand-teal to-brand-amber" />
               {t(`groups.${group}`)}
             </h2>
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="dash-stagger grid gap-4 lg:grid-cols-2">
               {inGroup.map((row) => {
                 const key = row.definition.key;
                 const label = itemText(key, "label");
                 return (
-                  <Card key={key} className="gap-4">
+                  <Card key={key} className="dash-rise gap-4 transition-shadow hover:shadow-md">
                     <CardHeader>
                       <CardTitle className="text-base">{label}</CardTitle>
                       <CardDescription>{itemText(key, "help")}</CardDescription>

@@ -4,7 +4,7 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/layout/empty-state";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -62,12 +62,13 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const newestHref = cursor ? `${BASE}?${auditQuery(filters)}` : null;
 
   return (
-    <div className="mx-auto max-w-7xl">
-      <PageHeader
+    <div className="mx-auto max-w-7xl space-y-6">
+      <PageHero
         title={t("title")}
         description={t("description")}
         actions={
-          <Button asChild variant="outline">
+          // The banner is dark, so its button is the light secondary one.
+          <Button asChild variant="secondary">
             {/* A plain link: the export is a file download, and a router prefetch must never trigger (and audit) it. */}
             <a href={exportHref} download>
               <Download aria-hidden />
@@ -76,9 +77,9 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           </Button>
         }
       />
-      {!session.user.allWarehouses && <p className="-mt-3 mb-5 text-sm text-muted-foreground">{t("scopeNote")}</p>}
+      {!session.user.allWarehouses && <p className="text-sm text-muted-foreground">{t("scopeNote")}</p>}
 
-      <Card className="mb-6 gap-4">
+      <Card className="dash-rise gap-4 [--i:1]">
         <CardHeader>
           <CardTitle className="text-base">{t("filters.title")}</CardTitle>
         </CardHeader>
@@ -148,7 +149,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         </CardContent>
       </Card>
 
-      <Card className="gap-0 overflow-hidden py-0">
+      <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:2]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
           <p className="text-sm text-muted-foreground tabular" role="status">
             {t("summary", { count: page.rows.length, from: filters.period.fromKey, to: filters.period.toKey })}
