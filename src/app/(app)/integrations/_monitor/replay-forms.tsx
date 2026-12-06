@@ -57,7 +57,8 @@ export function ReplayAllButton({ filter, label, describedBy }: { filter: Carrie
   return (
     <form action={replayAllAction}>
       <CarriedFields filter={filter} />
-      <Button type="submit" aria-describedby={describedBy}>
+      {/* It sits in the dark page banner, so it is the light secondary button. */}
+      <Button type="submit" variant="secondary" aria-describedby={describedBy}>
         <RotateCw aria-hidden />
         {label}
       </Button>

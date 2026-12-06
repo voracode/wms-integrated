@@ -8,7 +8,7 @@ import { Pagination } from "@/components/data/pagination";
 import { SortHeader } from "@/components/data/sort-header";
 import { EmptyState } from "@/components/layout/empty-state";
 import { Notice } from "@/components/layout/notice";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { AutoRefresh } from "@/components/shell/auto-refresh";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -81,20 +81,21 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
   const waitingStatuses = ["PENDING", "RETRYING", "IN_FLIGHT"];
 
   return (
-    <div className="mx-auto max-w-7xl">
+    <div className="mx-auto max-w-7xl space-y-6">
       <AutoRefresh seconds={30} />
-      <PageHeader
+      <PageHero
         title={tNav("deliveryMonitor")}
         description={t("description")}
         actions={
-          <Button asChild variant="outline">
+          // The banner is dark, so its button is the light secondary one.
+          <Button asChild variant="secondary">
             <Link href="/integrations/dead-letter">{tNav("deadLetterQueue")}</Link>
           </Button>
         }
       />
       <Notice searchParams={raw} />
 
-      <Card className="gap-0 overflow-hidden py-0">
+      <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:1]">
         <div className="border-b p-4">
           <ListToolbar
             placeholder={t("searchPlaceholder")}

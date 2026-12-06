@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { EmptyState } from "@/components/layout/empty-state";
 import { Notice } from "@/components/layout/notice";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -40,11 +40,12 @@ export default async function ApiKeysPage({ searchParams }: Props) {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <PageHeader
+      <PageHero
         title={t("keys.title")}
         description={t("keys.description")}
         actions={
-          <Button asChild>
+          // The banner is dark, so its button is the light secondary one.
+          <Button asChild variant="secondary">
             <Link href={`${BASE}/new`}>
               <Plus aria-hidden />
               {t("keys.new")}
@@ -54,7 +55,7 @@ export default async function ApiKeysPage({ searchParams }: Props) {
       />
       <Notice searchParams={raw} />
 
-      <Card className="gap-0 overflow-hidden py-0">
+      <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:1]">
         {keys.length === 0 ? (
           <EmptyState
             icon={KeyRound}

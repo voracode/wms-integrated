@@ -7,7 +7,7 @@ import { ListToolbar } from "@/components/data/list-toolbar";
 import { Pagination } from "@/components/data/pagination";
 import { EmptyState } from "@/components/layout/empty-state";
 import { Notice } from "@/components/layout/notice";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { AutoRefresh } from "@/components/shell/auto-refresh";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -83,16 +83,16 @@ export default async function DeadLetterPage({ searchParams }: { searchParams: P
   const replayCount = Math.min(total, REPLAY_ALL_CAP);
 
   return (
-    <div className="mx-auto max-w-7xl">
+    <div className="mx-auto max-w-7xl space-y-6">
       <AutoRefresh seconds={30} />
-      <PageHeader
+      <PageHero
         title={tNav("deadLetterQueue")}
         description={t("description")}
         actions={total > 0 ? <ReplayAllButton filter={carried} label={t("replayAll", { count: replayCount })} describedBy={REPLAY_HINT_ID} /> : undefined}
       />
       <Notice searchParams={raw} />
 
-      <div className="mb-5 flex items-start gap-3 rounded-lg border bg-muted/40 px-4 py-3 text-sm">
+      <div className="dash-rise flex items-start gap-3 rounded-lg border bg-muted/40 px-4 py-3 text-sm [--i:1]">
         <Info className="mt-0.5 size-4 shrink-0 text-info" aria-hidden />
         <div className="space-y-1">
           <p className="font-medium">{t("explain.title")}</p>
@@ -103,7 +103,7 @@ export default async function DeadLetterPage({ searchParams }: { searchParams: P
         </div>
       </div>
 
-      <Card className="gap-0 overflow-hidden py-0">
+      <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:2]">
         <div className="border-b p-4">
           <ListToolbar
             placeholder={t("searchPlaceholder")}

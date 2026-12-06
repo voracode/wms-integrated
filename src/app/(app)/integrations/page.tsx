@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { KpiCard } from "@/components/data/kpi-card";
 import { EmptyState } from "@/components/layout/empty-state";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { AutoRefresh } from "@/components/shell/auto-refresh";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -121,18 +121,19 @@ export default async function IntegrationHubPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <AutoRefresh seconds={15} />
-      <PageHeader
+      <PageHero
         title={tNav("integrationHub")}
         description={t("description")}
         actions={
           <>
-            <Button asChild variant="outline">
+            {/* The banner is dark, so its buttons are the light secondary ones. */}
+            <Button asChild variant="secondary">
               <Link href="/integrations/deliveries">
                 <ListOrdered aria-hidden />
                 {tNav("deliveryMonitor")}
               </Link>
             </Button>
-            <Button asChild variant="outline">
+            <Button asChild variant="secondary">
               <Link href="/integrations/dead-letter">
                 <Skull aria-hidden />
                 {tNav("deadLetterQueue")}
@@ -152,20 +153,22 @@ export default async function IntegrationHubPage() {
         </div>
       )}
 
-      <section aria-label={t("kpiLabel")} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <section aria-label={t("kpiLabel")} className="dash-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <KpiCard
+          rich
           icon={Inbox}
           label={t("kpis.outbox")}
           value={num(waiting)}
           hint={waiting > 0 ? t("kpis.outboxHint", { age: formatDuration(oldestMs) }) : t("kpis.outboxIdle")}
           tone={outboxStale ? "warning" : undefined}
         />
-        <KpiCard icon={TriangleAlert} label={t("kpis.outboxFailed")} value={num(outboxFailed)} hint={t("kpis.outboxFailedHint")} tone={outboxFailed > 0 ? "danger" : undefined} accent="amber" />
-        <KpiCard icon={Repeat2} label={t("kpis.retrying")} value={num(retrying)} hint={t("kpis.retryingHint")} tone={retrying > 0 ? "warning" : undefined} accent="amber" />
+        <KpiCard rich icon={TriangleAlert} label={t("kpis.outboxFailed")} value={num(outboxFailed)} hint={t("kpis.outboxFailedHint")} tone={outboxFailed > 0 ? "danger" : undefined} accent="amber" />
+        <KpiCard rich icon={Repeat2} label={t("kpis.retrying")} value={num(retrying)} hint={t("kpis.retryingHint")} tone={retrying > 0 ? "warning" : undefined} accent="amber" />
         <Link href="/integrations/dead-letter" className="block rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-          <KpiCard icon={Skull} label={t("kpis.dead")} value={num(dead)} hint={t("kpis.deadHint")} tone={dead > 0 ? "danger" : undefined} />
+          <KpiCard rich icon={Skull} label={t("kpis.dead")} value={num(dead)} hint={t("kpis.deadHint")} tone={dead > 0 ? "danger" : undefined} />
         </Link>
         <KpiCard
+          rich
           icon={CheckCircle2}
           label={t("kpis.successRate")}
           value={rate === null ? "—" : formatPercent(rate, locale)}
@@ -175,6 +178,7 @@ export default async function IntegrationHubPage() {
         />
         {depth ? (
           <KpiCard
+            rich
             icon={Activity}
             label={t("kpis.queue")}
             value={num(depth.waiting + depth.active + depth.delayed)}
@@ -183,12 +187,12 @@ export default async function IntegrationHubPage() {
             accent="teal"
           />
         ) : (
-          <KpiCard icon={Activity} label={t("kpis.queue")} value={t("kpis.queueUnavailable")} hint={t("kpis.queueUnavailableHint")} tone="warning" accent="teal" />
+          <KpiCard rich icon={Activity} label={t("kpis.queue")} value={t("kpis.queueUnavailable")} hint={t("kpis.queueUnavailableHint")} tone="warning" accent="teal" />
         )}
       </section>
 
       {workers.length > 0 && (
-        <Card className="gap-0 overflow-hidden py-0">
+        <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:7]">
           <CardHeader className="border-b py-4">
             <CardTitle className="text-base">{t("workers.title")}</CardTitle>
             <p role="status" className="text-sm text-muted-foreground">
@@ -224,7 +228,7 @@ export default async function IntegrationHubPage() {
         </Card>
       )}
 
-      <Card className="gap-0 overflow-hidden py-0">
+      <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:8]">
         <CardHeader className="border-b py-4">
           <CardTitle className="text-base">{t("endpoints.title")}</CardTitle>
           <p className="text-sm text-muted-foreground">{t("endpoints.description")}</p>
