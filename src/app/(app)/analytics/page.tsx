@@ -1,12 +1,14 @@
 import {
   AlertTriangle, BarChart3, ClipboardCheck, Clock, Coins, Gauge, Inbox, Percent, ShoppingCart, PackageCheck, PackageOpen, Timer, Truck, Undo2, CalendarClock, Repeat,
+  Store, TrendingUp, Trophy,
 } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 
 import { EmptyState } from "@/components/layout/empty-state";
-import { PageHeader } from "@/components/layout/page-header";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHero } from "@/components/layout/page-hero";
+import { SectionCard } from "@/components/layout/section-card";
+import { Card } from "@/components/ui/card";
 import { getAnalyticsOverview } from "@/lib/analytics/overview";
 import { parsePeriod } from "@/lib/analytics/period";
 import { formatUSD } from "@/lib/currency";
@@ -62,7 +64,7 @@ export default async function AnalyticsOverviewPage({ searchParams }: { searchPa
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <PageHeader title={t("title")} description={t("description", { warehouse: scope.current?.name ?? t("allWarehouses") })} className="mb-0" />
+      <PageHero title={t("title")} description={t("description", { warehouse: scope.current?.name ?? t("allWarehouses") })} />
 
       <PeriodPicker basePath={BASE} period={period} />
 
@@ -153,73 +155,55 @@ export default async function AnalyticsOverviewPage({ searchParams }: { searchPa
         </Card>
       ) : (
         <>
-          <Card className="gap-3 py-5">
-            <CardHeader className="px-5">
-              <CardTitle className="text-base">{t("charts.daily")}</CardTitle>
-              <CardDescription>{t("charts.dailyHint")}</CardDescription>
-            </CardHeader>
-            <CardContent className="px-5">
-              <TimeSeriesChart
-                data={daily}
-                kind="line"
-                series={[
-                  { key: "created", label: t("charts.created"), color: 0 },
-                  { key: "shipped", label: t("charts.shipped"), color: 1, dashed: true },
-                ]}
-                caption={t("charts.dailyCaption")}
-                dayColumn={t("charts.day")}
-                locale={locale}
-                integer
-              />
-            </CardContent>
-          </Card>
+          <SectionCard title={t("charts.daily")} description={t("charts.dailyHint")} icon={TrendingUp} index={1}>
+            <TimeSeriesChart
+              data={daily}
+              kind="line"
+              series={[
+                { key: "created", label: t("charts.created"), color: 0 },
+                { key: "shipped", label: t("charts.shipped"), color: 1, dashed: true },
+              ]}
+              caption={t("charts.dailyCaption")}
+              dayColumn={t("charts.day")}
+              locale={locale}
+              integer
+            />
+          </SectionCard>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card className="gap-3 py-5">
-              <CardHeader className="px-5">
-                <CardTitle className="text-base">{t("charts.channels")}</CardTitle>
-                <CardDescription>{t("charts.channelsHint")}</CardDescription>
-              </CardHeader>
-              <CardContent className="px-5">
-                {orders.byChannel.length === 0 ? (
-                  <p className="py-6 text-center text-sm text-muted-foreground">{t("charts.channelsEmpty")}</p>
-                ) : (
-                  <BarList
-                    label={t("charts.channels")}
-                    items={orders.byChannel.map((channel) => ({
-                      key: channel.code,
-                      primary: channel.name,
-                      secondary: <span className="font-mono text-xs">{channel.code}</span>,
-                      value: channel.orders,
-                      valueText: t("ordersCount", { count: channel.orders }),
-                    }))}
-                  />
-                )}
-              </CardContent>
-            </Card>
+            <SectionCard title={t("charts.channels")} description={t("charts.channelsHint")} icon={Store} index={2}>
+              {orders.byChannel.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">{t("charts.channelsEmpty")}</p>
+              ) : (
+                <BarList
+                  label={t("charts.channels")}
+                  items={orders.byChannel.map((channel) => ({
+                    key: channel.code,
+                    primary: channel.name,
+                    secondary: <span className="font-mono text-xs">{channel.code}</span>,
+                    value: channel.orders,
+                    valueText: t("ordersCount", { count: channel.orders }),
+                  }))}
+                />
+              )}
+            </SectionCard>
 
-            <Card className="gap-3 py-5">
-              <CardHeader className="px-5">
-                <CardTitle className="text-base">{t("charts.topSkus")}</CardTitle>
-                <CardDescription>{t("charts.topSkusHint")}</CardDescription>
-              </CardHeader>
-              <CardContent className="px-5">
-                {data.topSkus.length === 0 ? (
-                  <p className="py-6 text-center text-sm text-muted-foreground">{t("charts.topSkusEmpty")}</p>
-                ) : (
-                  <BarList
-                    label={t("charts.topSkus")}
-                    items={data.topSkus.map((sku) => ({
-                      key: sku.skuId,
-                      primary: <span className="tabular font-mono font-medium">{sku.code}</span>,
-                      secondary: sku.name,
-                      value: sku.units,
-                      valueText: t("unitsCount", { count: sku.units }),
-                    }))}
-                  />
-                )}
-              </CardContent>
-            </Card>
+            <SectionCard title={t("charts.topSkus")} description={t("charts.topSkusHint")} icon={Trophy} index={3}>
+              {data.topSkus.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">{t("charts.topSkusEmpty")}</p>
+              ) : (
+                <BarList
+                  label={t("charts.topSkus")}
+                  items={data.topSkus.map((sku) => ({
+                    key: sku.skuId,
+                    primary: <span className="tabular font-mono font-medium">{sku.code}</span>,
+                    secondary: sku.name,
+                    value: sku.units,
+                    valueText: t("unitsCount", { count: sku.units }),
+                  }))}
+                />
+              )}
+            </SectionCard>
           </div>
         </>
       )}

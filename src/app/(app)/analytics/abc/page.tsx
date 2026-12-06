@@ -1,14 +1,16 @@
-import { Save, Layers, Info } from "lucide-react";
+import { Save, Layers, Info, TrendingUp } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 
+import { KPI_ACCENTS } from "@/components/data/kpi-card";
 import { Pagination } from "@/components/data/pagination";
 import { EmptyState } from "@/components/layout/empty-state";
 import { Notice } from "@/components/layout/notice";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
+import { SectionCard } from "@/components/layout/section-card";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getAbcReport } from "@/lib/analytics/abc";
@@ -19,6 +21,7 @@ import { clampPage, listHref, pageWindow, parseListParams, type ListConfig, type
 import { requirePermission } from "@/lib/rbac/guards";
 import { can } from "@/lib/rbac/permissions";
 import { getWarehouseScope } from "@/lib/warehouse-context";
+import { cn } from "@/lib/utils";
 
 import { AbcBadge } from "../_components/abc-badge";
 import { pct } from "../_components/figures";
@@ -36,6 +39,8 @@ const CONFIG: ListConfig = {
   defaultPageSize: 50,
 };
 const CLASSES = ["A", "B", "C"] as const;
+/** One brand colour per class, on its summary tile. */
+const CLASS_ACCENT = { A: "navy", B: "teal", C: "amber" } as const;
 const isClass = (value: string | undefined): value is (typeof CLASSES)[number] => !!value && (CLASSES as readonly string[]).includes(value);
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -74,20 +79,20 @@ export default async function AbcPage({ searchParams }: { searchParams: Promise<
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <PageHeader
+      <PageHero
         title={t("title")}
         description={t("description", { warehouse: scope.current?.name ?? t("allWarehouses") })}
-        className="mb-0"
         actions={
           canSave && (
             <form action={saveAbcClassificationAction} className="flex flex-col items-end gap-1">
               <input type="hidden" name="from" value={period.fromKey} />
               <input type="hidden" name="to" value={period.toKey} />
-              <Button type="submit">
+              {/* The banner is dark, so the button is the light secondary one. */}
+              <Button type="submit" variant="secondary">
                 <Save aria-hidden />
                 {t("save.button")}
               </Button>
-              <p className="max-w-64 text-right text-xs text-muted-foreground">{t("save.scopeHint")}</p>
+              <p className="max-w-64 text-right text-xs text-white/70">{t("save.scopeHint")}</p>
             </form>
           )
         }
@@ -97,9 +102,16 @@ export default async function AbcPage({ searchParams }: { searchParams: Promise<
 
       <PeriodPicker basePath={BASE} period={period} keep={keep} />
 
-      <section aria-label={t("summary.label")} className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <section aria-label={t("summary.label")} className="dash-stagger grid grid-cols-1 gap-4 md:grid-cols-3">
         {CLASSES.map((abc) => (
-          <Card key={abc} className="gap-3 py-5">
+          <Card
+            key={abc}
+            className={cn(
+              "dash-rise relative gap-3 overflow-hidden bg-gradient-to-br to-card py-5 transition hover:-translate-y-0.5 hover:shadow-md",
+              KPI_ACCENTS[CLASS_ACCENT[abc]].tint,
+            )}
+          >
+            <span aria-hidden className={cn("absolute inset-x-0 top-0 h-[3px]", KPI_ACCENTS[CLASS_ACCENT[abc]].bar)} />
             <CardHeader className="flex-row items-center justify-between gap-2 px-5">
               <CardTitle className="flex items-center gap-2 text-base">
                 <span aria-hidden>
@@ -124,32 +136,26 @@ export default async function AbcPage({ searchParams }: { searchParams: Promise<
         ))}
       </section>
 
-      <Card className="gap-3 py-5">
-        <CardHeader className="px-5">
-          <CardTitle className="text-base">{t("pareto.title")}</CardTitle>
-          <CardDescription>{t("pareto.description")}</CardDescription>
-        </CardHeader>
-        <CardContent className="px-5">
-          {totalValue > 0 ? (
-            <ParetoChart
-              points={report.rows.map((row) => ({ rank: row.rank, cumulative: row.cumulative, code: row.code }))}
-              thresholds={report.thresholds}
-              locale={locale}
-              labels={{
-                caption: t("pareto.caption"),
-                a: t("pareto.lineA", { a: report.thresholds.a }),
-                b: t("pareto.lineB", { b: report.thresholds.b }),
-                rank: t("columns.rank"),
-                cumulative: t("columns.cumulative"),
-                sku: t("columns.sku"),
-                xAxis: t("pareto.xAxis"),
-              }}
-            />
-          ) : (
-            <EmptyState icon={Layers} title={t("pareto.emptyTitle")} description={t("pareto.emptyDescription")} />
-          )}
-        </CardContent>
-      </Card>
+      <SectionCard title={t("pareto.title")} description={t("pareto.description")} icon={TrendingUp} index={4}>
+        {totalValue > 0 ? (
+          <ParetoChart
+            points={report.rows.map((row) => ({ rank: row.rank, cumulative: row.cumulative, code: row.code }))}
+            thresholds={report.thresholds}
+            locale={locale}
+            labels={{
+              caption: t("pareto.caption"),
+              a: t("pareto.lineA", { a: report.thresholds.a }),
+              b: t("pareto.lineB", { b: report.thresholds.b }),
+              rank: t("columns.rank"),
+              cumulative: t("columns.cumulative"),
+              sku: t("columns.sku"),
+              xAxis: t("pareto.xAxis"),
+            }}
+          />
+        ) : (
+          <EmptyState icon={Layers} title={t("pareto.emptyTitle")} description={t("pareto.emptyDescription")} />
+        )}
+      </SectionCard>
 
       <form method="get" action={BASE} className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4">
         <input type="hidden" name="from" value={period.fromKey} />

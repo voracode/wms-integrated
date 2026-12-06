@@ -4,10 +4,11 @@ import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/layout/empty-state";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
+import { SectionCard } from "@/components/layout/section-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { isLaborActivity, getLaborReport, LABOR_ACTIVITIES } from "@/lib/analytics/labor";
@@ -72,7 +73,7 @@ export default async function LaborPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <PageHeader title={t("title")} description={t("description", { warehouse: scope.current?.name ?? t("allWarehouses") })} className="mb-0" />
+      <PageHero title={t("title")} description={t("description", { warehouse: scope.current?.name ?? t("allWarehouses") })} />
 
       <PeriodPicker basePath={BASE} period={period} keep={keep} />
 
@@ -101,7 +102,7 @@ export default async function LaborPage({ searchParams }: { searchParams: Promis
         )}
       </form>
 
-      <section aria-label={t("sections.tiles")} className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label={t("sections.tiles")} className="dash-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Metric icon={ListChecks} accent="navy" label={t("tiles.tasks")} value={formatQuantity(report.totals.tasks, locale)} hint={t("hints.tasks")} empty="" />
         <Metric icon={Hourglass} accent="teal" label={t("tiles.hours")} value={rate(report.totals.hours)} hint={t("hints.hours")} empty="" />
         <Metric
@@ -131,11 +132,7 @@ export default async function LaborPage({ searchParams }: { searchParams: Promis
         </Card>
       ) : (
         <>
-          <Card className="gap-3 py-5">
-            <CardHeader className="px-5">
-              <CardTitle className="text-base">{t("byActivity.title")}</CardTitle>
-            </CardHeader>
-            <CardContent className="px-0">
+          <SectionCard title={t("byActivity.title")} icon={ListChecks} index={1} contentClassName="px-0">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -162,15 +159,15 @@ export default async function LaborPage({ searchParams }: { searchParams: Promis
                   ))}
                 </TableBody>
               </Table>
-            </CardContent>
-          </Card>
+          </SectionCard>
 
-          <Card className="gap-3 py-5">
-            <CardHeader className="px-5">
-              <CardTitle className="text-base">{t("byPerson.title")}</CardTitle>
-              <CardDescription>{activity ? t("byPerson.hintActivity", { activity: tActivity(activity) }) : t("byPerson.hintAll")}</CardDescription>
-            </CardHeader>
-            <CardContent className="px-0">
+          <SectionCard
+            title={t("byPerson.title")}
+            description={activity ? t("byPerson.hintActivity", { activity: tActivity(activity) }) : t("byPerson.hintAll")}
+            icon={Users}
+            index={2}
+            contentClassName="px-0"
+          >
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -233,42 +230,31 @@ export default async function LaborPage({ searchParams }: { searchParams: Promis
                   ))}
                 </TableBody>
               </Table>
-            </CardContent>
-            <p className="px-5 text-xs text-muted-foreground">{t("byPerson.note")}</p>
-          </Card>
+              <p className="px-5 pt-3 text-xs text-muted-foreground">{t("byPerson.note")}</p>
+          </SectionCard>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card className="gap-3 py-5">
-              <CardHeader className="px-5">
-                <CardTitle className="text-base">{t("charts.hours")}</CardTitle>
-              </CardHeader>
-              <CardContent className="px-5">
+            <SectionCard title={t("charts.hours")} icon={Hourglass} index={3}>
+              <TimeSeriesChart
+                data={daily}
+                kind="bar"
+                series={[{ key: "hours", label: t("charts.hoursSeries"), color: 1 }]}
+                caption={t("charts.hoursCaption")}
+                dayColumn={t("charts.day")}
+                locale={locale}
+              />
+            </SectionCard>
+            {activity ? (
+              <SectionCard title={t("charts.units", { activity: tActivity(activity) })} icon={Activity} index={4}>
                 <TimeSeriesChart
                   data={daily}
                   kind="bar"
-                  series={[{ key: "hours", label: t("charts.hoursSeries"), color: 1 }]}
-                  caption={t("charts.hoursCaption")}
+                  series={[{ key: "units", label: t("charts.unitsSeries"), color: 0 }]}
+                  caption={t("charts.unitsCaption", { activity: tActivity(activity) })}
                   dayColumn={t("charts.day")}
                   locale={locale}
                 />
-              </CardContent>
-            </Card>
-            {activity ? (
-              <Card className="gap-3 py-5">
-                <CardHeader className="px-5">
-                  <CardTitle className="text-base">{t("charts.units", { activity: tActivity(activity) })}</CardTitle>
-                </CardHeader>
-                <CardContent className="px-5">
-                  <TimeSeriesChart
-                    data={daily}
-                    kind="bar"
-                    series={[{ key: "units", label: t("charts.unitsSeries"), color: 0 }]}
-                    caption={t("charts.unitsCaption", { activity: tActivity(activity) })}
-                    dayColumn={t("charts.day")}
-                    locale={locale}
-                  />
-                </CardContent>
-              </Card>
+              </SectionCard>
             ) : (
               <Card className="gap-3 py-5">
                 <CardHeader className="px-5">

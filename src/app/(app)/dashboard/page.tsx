@@ -5,8 +5,10 @@ import {
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 
+import { KPI_ACCENTS, KpiCard } from "@/components/data/kpi-card";
+import { PageHero } from "@/components/layout/page-hero";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SlaBadge, StatusBadge } from "@/components/ui/status-badge";
@@ -14,6 +16,7 @@ import { formatUSD } from "@/lib/currency";
 import { EXPIRY_HORIZON_DAYS, getDashboardData, type DashboardAccess } from "@/lib/dashboard";
 import { daysUntil, formatDate, formatDateOnlyDisplay } from "@/lib/datetime";
 import { formatQuantity } from "@/lib/format";
+import { rise } from "@/lib/motion";
 import { requirePermission } from "@/lib/rbac/guards";
 import { can } from "@/lib/rbac/permissions";
 import { TONE_CLASSES, type Tone } from "@/lib/status-tone";
@@ -70,30 +73,11 @@ export default async function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <header className="dash-hero dash-rise relative overflow-hidden rounded-2xl px-6 py-7 text-white shadow-md sm:px-8 sm:py-9">
-        <div aria-hidden className="dash-hero-dots absolute inset-0" />
-        {/* Two quiet rings with a node on each, the logo's data-point motif; tucked into the right edge. */}
-        <div aria-hidden className="absolute top-1/2 right-24 hidden size-0 sm:block">
-          <span className="absolute top-0 left-0 size-[21rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-white/15" />
-          <span className="absolute top-0 left-0 size-[13rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/15" />
-          <div className="auth-orbit" style={{ "--orbit-size": "13rem", "--orbit-start": "-40deg", "--orbit-duration": "26s" } as CSSProperties}>
-            <span className="auth-orbit-node size-2.5 bg-brand-amber shadow-[0_0_16px_4px_rgba(230,140,45,0.5)]" />
-          </div>
-          <div className="auth-orbit" style={{ "--orbit-size": "21rem", "--orbit-start": "120deg", "--orbit-duration": "58s", "--orbit-direction": "reverse" } as CSSProperties}>
-            <span className="auth-orbit-node size-2 bg-[#2bb3a0] shadow-[0_0_14px_3px_rgba(43,179,160,0.45)]" />
-          </div>
-        </div>
-
-        <div className="relative space-y-1.5">
-          {/* The logo's navy → teal → amber sweep, as a small signature above the greeting. */}
-          <span aria-hidden className="mb-3 block h-1 w-14 rounded-full bg-gradient-to-r from-[#8fb0e4] via-[#2bb3a0] to-brand-amber" />
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t("greeting", { name: firstName })}</h1>
-          <p className="text-sm text-white/75 sm:text-base">{t("subtitle", { warehouse: where, date: formatDate(now, locale, "long") })}</p>
-        </div>
-      </header>
+      <PageHero size="lg" title={t("greeting", { name: firstName })} description={t("subtitle", { warehouse: where, date: formatDate(now, locale, "long") })} />
 
       <section aria-label={t("kpis.label")} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi
+        <KpiCard
+          rich
           icon={Boxes}
           index={1}
           accent="navy"
@@ -102,10 +86,11 @@ export default async function DashboardPage() {
           hint={t("kpis.unitsHint", { reserved: formatQuantity(data.stock.unitsReserved, locale) })}
         />
         {data.stock.value !== null && (
-          <Kpi icon={Coins} index={2} accent="teal" label={t("kpis.stockValue")} value={formatUSD(data.stock.value)} hint={t("kpis.valueHint")} />
+          <KpiCard rich icon={Coins} index={2} accent="teal" label={t("kpis.stockValue")} value={formatUSD(data.stock.value)} hint={t("kpis.valueHint")} />
         )}
         {data.orders && (
-          <Kpi
+          <KpiCard
+            rich
             icon={ShoppingCart}
             index={3}
             accent="amber"
@@ -116,7 +101,8 @@ export default async function DashboardPage() {
           />
         )}
         {data.inbound && (
-          <Kpi
+          <KpiCard
+            rich
             icon={PackageOpen}
             index={4}
             accent="teal"
@@ -233,11 +219,11 @@ export default async function DashboardPage() {
                       href={href}
                       className={cn(
                         "group relative flex h-full flex-col gap-3 overflow-hidden rounded-xl border bg-gradient-to-br to-card p-4 transition hover:-translate-y-0.5 hover:shadow-md",
-                        ACCENTS[accent].tint,
+                        KPI_ACCENTS[accent].tint,
                       )}
                     >
                       <span className="flex items-center justify-between">
-                        <span className={cn("grid size-8 place-items-center rounded-lg", ACCENTS[accent].chip)}>
+                        <span className={cn("grid size-8 place-items-center rounded-lg", KPI_ACCENTS[accent].chip)}>
                           <Icon className="size-4" aria-hidden />
                         </span>
                         <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
@@ -256,46 +242,6 @@ export default async function DashboardPage() {
 }
 
 const sumValues = (record: Record<string, number>) => Object.values(record).reduce((a, b) => a + b, 0);
-
-/** The logo's three colours, used to tell the KPI tiles apart at a glance. */
-const ACCENTS = {
-  navy: { bar: "bg-brand-navy", chip: "bg-brand-navy/10 text-brand-navy", tint: "from-brand-navy/[0.08]" },
-  teal: { bar: "bg-brand-teal", chip: "bg-brand-teal/12 text-brand-teal", tint: "from-brand-teal/[0.10]" },
-  amber: { bar: "bg-brand-amber", chip: "bg-brand-amber/15 text-warning", tint: "from-brand-amber/[0.12]" },
-} as const;
-
-/** Sets the delay of the rise-in animation: higher index, later. */
-const rise = (index: number) => ({ "--i": index }) as CSSProperties;
-
-function Kpi({
-  icon: Icon, label, value, hint, tone, accent, index,
-}: { icon: LucideIcon; label: string; value: string; hint?: string; tone?: Tone; accent: keyof typeof ACCENTS; index: number }) {
-  const colours = ACCENTS[accent];
-  return (
-    <Card
-      style={rise(index)}
-      className={cn(
-        "dash-rise relative gap-3 overflow-hidden bg-gradient-to-br to-card py-5 transition hover:-translate-y-0.5 hover:shadow-md",
-        tone === "danger" ? "from-destructive/[0.08]" : tone === "warning" ? "from-warning/[0.10]" : colours.tint,
-      )}
-    >
-      {/* A warning or breach recolours the tile; otherwise it keeps its brand colour. */}
-      <span aria-hidden className={cn("absolute inset-x-0 top-0 h-[3px]", tone === "danger" ? "bg-destructive" : tone === "warning" ? "bg-warning" : colours.bar)} />
-      {/* A large, faint copy of the icon fills the corner so the tile has some depth. */}
-      <Icon aria-hidden className="pointer-events-none absolute -right-4 -bottom-5 size-24 text-foreground opacity-[0.05]" strokeWidth={1.25} />
-      <CardHeader className="flex-row items-center justify-between gap-2 px-5">
-        <CardDescription className="text-sm font-medium">{label}</CardDescription>
-        <span className={cn("grid size-9 place-items-center rounded-lg ring-1 ring-current/10", tone ? TONE_CLASSES[tone] : colours.chip)}>
-          <Icon className="size-[18px]" aria-hidden />
-        </span>
-      </CardHeader>
-      <CardContent className="relative space-y-1 px-5">
-        <p className="tabular text-4xl font-semibold tracking-tight">{value}</p>
-        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-      </CardContent>
-    </Card>
-  );
-}
 
 function Panel({
   title, icon: Icon, href, linkLabel, empty, className, index, children,

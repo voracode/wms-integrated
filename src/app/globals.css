@@ -215,6 +215,13 @@
     transform: translateY(12px);
   }
 }
+/* A group of rising children takes its turns from their position, unless a child sets --i itself. */
+.dash-stagger > :nth-child(2) { --i: 1; }
+.dash-stagger > :nth-child(3) { --i: 2; }
+.dash-stagger > :nth-child(4) { --i: 3; }
+.dash-stagger > :nth-child(5) { --i: 4; }
+.dash-stagger > :nth-child(6) { --i: 5; }
+.dash-stagger > :nth-child(7) { --i: 6; }
 @media (prefers-reduced-motion: reduce) {
   .dash-rise {
     animation: none;

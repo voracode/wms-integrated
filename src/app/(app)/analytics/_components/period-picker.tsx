@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PERIOD_PRESETS, presetPeriod, type Period } from "@/lib/analytics/period";
 import { toDiliDateKey } from "@/lib/datetime";
+import { rise } from "@/lib/motion";
 
 import { dayLabel } from "./day";
 
@@ -24,9 +25,15 @@ export async function PeriodPicker({ basePath, period, keep = {} }: { basePath: 
   const today = toDiliDateKey(now);
 
   return (
-    <section aria-label={t("label")} className="space-y-3 rounded-xl border bg-card p-4">
+    <section
+      aria-label={t("label")}
+      style={rise(1)}
+      className="dash-rise space-y-3 rounded-xl border bg-gradient-to-br from-brand-teal/[0.06] to-card p-4 shadow-sm"
+    >
       <div className="flex flex-wrap items-center gap-2">
-        <CalendarRange className="size-4 text-brand-teal" aria-hidden />
+        <span className="grid size-7 place-items-center rounded-lg bg-brand-teal/12 text-brand-teal">
+          <CalendarRange className="size-4" aria-hidden />
+        </span>
         <p className="text-sm font-medium">{t("label")}</p>
         <p className="tabular text-sm text-muted-foreground">
           {t("range", { from: dayLabel(period.fromKey, locale), to: dayLabel(period.toKey, locale) })} · {t("days", { days: period.days })}
