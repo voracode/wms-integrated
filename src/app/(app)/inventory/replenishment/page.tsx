@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { EmptyState } from "@/components/layout/empty-state";
 import { Notice } from "@/components/layout/notice";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { AutoRefresh } from "@/components/shell/auto-refresh";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -85,21 +85,22 @@ export default async function ReplenishmentPage({ searchParams }: { searchParams
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <AutoRefresh seconds={60} />
-      <PageHeader
+      <PageHero
         title={t("title")}
         description={t("description")}
         actions={
           <>
+            {/* The banner is dark, so its buttons are the light secondary ones. */}
             {canApprove && (
               <form action={draftRequisitionsAction}>
-                <Button type="submit" variant="outline">
+                <Button type="submit" variant="secondary">
                   <ClipboardList aria-hidden />
                   {t("draftNow")}
                 </Button>
               </form>
             )}
             {can(session.user.role, "inbound.po.manage") && (
-              <Button asChild variant="outline">
+              <Button asChild variant="secondary">
                 <Link href="/inbound/purchase-orders/new">
                   <PackagePlus aria-hidden />
                   {t("newPo")}
@@ -111,7 +112,7 @@ export default async function ReplenishmentPage({ searchParams }: { searchParams
       />
       <Notice searchParams={raw} />
 
-      <Card className="gap-0 overflow-hidden py-0">
+      <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:1]">
         <CardHeader className="border-b py-4">
           <CardTitle className="text-base">{t("suggestions")}</CardTitle>
         </CardHeader>
@@ -153,7 +154,7 @@ export default async function ReplenishmentPage({ searchParams }: { searchParams
       </Card>
 
       {requisitions.length > 0 && (
-        <Card className="gap-0 overflow-hidden py-0">
+        <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:2]">
           <CardHeader className="border-b py-4">
             <CardTitle className="text-base">{t("requisitions")}</CardTitle>
             <p className="text-sm text-muted-foreground">{t("requisitionsHint")}</p>

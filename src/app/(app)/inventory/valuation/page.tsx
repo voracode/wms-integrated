@@ -8,7 +8,7 @@ import { ListToolbar } from "@/components/data/list-toolbar";
 import { Pagination } from "@/components/data/pagination";
 import { SortHeader } from "@/components/data/sort-header";
 import { EmptyState } from "@/components/layout/empty-state";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -71,13 +71,13 @@ export default async function ValuationPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <PageHeader title={t("title")} description={t("description")} />
+      <PageHero title={t("title")} description={t("description")} />
 
-      <section aria-label={t("kpiLabel")} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <KpiCard icon={Coins} accent="teal" label={t("kpis.value")} value={formatUSD(sums._sum.totalValue ?? 0)} hint={t("kpis.valueHint")} />
-        <KpiCard icon={Layers} accent="navy" label={t("kpis.units")} value={formatQuantity((sums._sum.qtyOnHand ?? 0).toString(), locale)} hint={t("kpis.unitsHint", { skus: total })} />
+      <section aria-label={t("kpiLabel")} className="dash-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <KpiCard rich icon={Coins} accent="teal" label={t("kpis.value")} value={formatUSD(sums._sum.totalValue ?? 0)} hint={t("kpis.valueHint")} />
+        <KpiCard rich icon={Layers} accent="navy" label={t("kpis.units")} value={formatQuantity((sums._sum.qtyOnHand ?? 0).toString(), locale)} hint={t("kpis.unitsHint", { skus: total })} />
         {multi && (
-          <Card className="gap-2 py-5">
+          <Card className="dash-rise gap-2 bg-gradient-to-br from-brand-amber/[0.12] to-card py-5">
             <p className="px-5 text-sm font-medium text-muted-foreground">{t("byWarehouse")}</p>
             <ul className="space-y-1 px-5">
               {byWarehouse.map((row) => (
@@ -91,7 +91,7 @@ export default async function ValuationPage({ searchParams }: { searchParams: Pr
         )}
       </section>
 
-      <Card className="gap-0 overflow-hidden py-0">
+      <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:4]">
         <div className="border-b p-4">
           <ListToolbar
             placeholder={t("searchPlaceholder")}

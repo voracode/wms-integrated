@@ -8,7 +8,7 @@ import { ListToolbar } from "@/components/data/list-toolbar";
 import { Pagination } from "@/components/data/pagination";
 import { SortHeader } from "@/components/data/sort-header";
 import { EmptyState } from "@/components/layout/empty-state";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { AutoRefresh } from "@/components/shell/auto-refresh";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -132,15 +132,16 @@ export default async function InventoryOverviewPage({ searchParams }: { searchPa
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <AutoRefresh seconds={30} />
-      <PageHeader
+      <PageHero
         title={t("title")}
         description={t("description", { warehouse: scope.current?.name ?? tc("all"), time: formatTime(now, locale, { seconds: true }) })}
       />
 
-      <section aria-label={t("kpiLabel")} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard icon={Boxes} accent="navy" label={t("kpis.onHand")} value={formatQuantity(sum((p) => p.onHand), locale)} hint={t("kpis.onHandHint", { allocated: formatQuantity(sum((p) => p.allocated), locale) })} />
-        <KpiCard icon={ShieldAlert} accent="teal" label={t("kpis.held")} value={formatQuantity(sum((p) => p.held), locale)} hint={t("kpis.heldHint")} />
+      <section aria-label={t("kpiLabel")} className="dash-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard rich icon={Boxes} accent="navy" label={t("kpis.onHand")} value={formatQuantity(sum((p) => p.onHand), locale)} hint={t("kpis.onHandHint", { allocated: formatQuantity(sum((p) => p.allocated), locale) })} />
+        <KpiCard rich icon={ShieldAlert} accent="teal" label={t("kpis.held")} value={formatQuantity(sum((p) => p.held), locale)} hint={t("kpis.heldHint")} />
         <KpiCard
+          rich
           icon={AlertTriangle}
           accent="amber"
           label={t("kpis.lowStock")}
@@ -149,9 +150,9 @@ export default async function InventoryOverviewPage({ searchParams }: { searchPa
           hint={t("kpis.lowStockHint", { low: lowCount, out: outCount })}
         />
         {valuation ? (
-          <KpiCard icon={Coins} accent="navy" label={t("kpis.value")} value={formatUSD(valuation._sum.totalValue ?? 0)} hint={t("kpis.valueHint")} />
+          <KpiCard rich icon={Coins} accent="navy" label={t("kpis.value")} value={formatUSD(valuation._sum.totalValue ?? 0)} hint={t("kpis.valueHint")} />
         ) : (
-          <KpiCard icon={CalendarClock} accent="navy" label={t("kpis.expiring")} value={String(expiring)} tone={expired > 0 ? "danger" : undefined} hint={t("kpis.expiringHint", { days: EXPIRY_WARNING_DAYS, expired })} />
+          <KpiCard rich icon={CalendarClock} accent="navy" label={t("kpis.expiring")} value={String(expiring)} tone={expired > 0 ? "danger" : undefined} hint={t("kpis.expiringHint", { days: EXPIRY_WARNING_DAYS, expired })} />
         )}
       </section>
 
@@ -165,7 +166,7 @@ export default async function InventoryOverviewPage({ searchParams }: { searchPa
         </Link>
       )}
 
-      <Card className="gap-0 overflow-hidden py-0">
+      <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:5]">
         <div className="border-b p-4">
           <ListToolbar
             placeholder={t("searchPlaceholder")}

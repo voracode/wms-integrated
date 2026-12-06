@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { Pagination } from "@/components/data/pagination";
 import { EmptyState } from "@/components/layout/empty-state";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -101,10 +101,10 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
-      <PageHeader title={t("title")} description={t("description")} />
+      <PageHero title={t("title")} description={t("description")} />
 
       {/* A plain GET form: the URL stays the single source of truth and no script is needed. */}
-      <form method="get" className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))_auto]">
+      <form method="get" className="dash-rise grid gap-3 rounded-xl border bg-gradient-to-br from-brand-teal/[0.06] to-card p-4 shadow-sm [--i:1] sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))_auto]">
         <Input name="q" defaultValue={q} placeholder={t("searchPlaceholder")} aria-label={tc("search")} autoComplete="off" />
         <NativeSelect name="type" defaultValue={filters.type ?? ""} aria-label={t("type")}>
           <option value="">{t("type")}</option>
@@ -130,7 +130,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: Promi
         </div>
       </form>
 
-      <Card className="gap-0 overflow-hidden py-0">
+      <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:2]">
         {rows.length === 0 ? (
           <EmptyState icon={ScrollText} title={filtered ? tc("noResults") : t("empty")} />
         ) : (

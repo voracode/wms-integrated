@@ -9,7 +9,7 @@ import { Pagination } from "@/components/data/pagination";
 import { SortHeader } from "@/components/data/sort-header";
 import { EmptyState } from "@/components/layout/empty-state";
 import { Notice } from "@/components/layout/notice";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -93,17 +93,17 @@ export default async function BatchesPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <PageHeader title={t("title")} description={t("description")} />
+      <PageHero title={t("title")} description={t("description")} />
       <Notice searchParams={raw} />
 
-      <section aria-label={t("kpiLabel")} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard icon={PackageX} accent="amber" label={t("kpis.expired")} value={String(expired)} tone={expired > 0 ? "danger" : undefined} hint={t("kpis.expiredHint")} />
-        <KpiCard icon={Hourglass} accent="amber" label={t("kpis.within7")} value={String(within7)} tone={within7 > 0 ? "warning" : undefined} />
-        <KpiCard icon={CalendarClock} accent="teal" label={t("kpis.within30")} value={String(within30)} />
-        <KpiCard icon={Lock} accent="navy" label={t("kpis.held")} value={String(held)} hint={t("kpis.heldHint")} />
+      <section aria-label={t("kpiLabel")} className="dash-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard rich icon={PackageX} accent="amber" label={t("kpis.expired")} value={String(expired)} tone={expired > 0 ? "danger" : undefined} hint={t("kpis.expiredHint")} />
+        <KpiCard rich icon={Hourglass} accent="amber" label={t("kpis.within7")} value={String(within7)} tone={within7 > 0 ? "warning" : undefined} />
+        <KpiCard rich icon={CalendarClock} accent="teal" label={t("kpis.within30")} value={String(within30)} />
+        <KpiCard rich icon={Lock} accent="navy" label={t("kpis.held")} value={String(held)} hint={t("kpis.heldHint")} />
       </section>
 
-      <Card className="gap-0 overflow-hidden py-0">
+      <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:5]">
         <div className="border-b p-4">
           <ListToolbar
             placeholder={t("searchPlaceholder")}
