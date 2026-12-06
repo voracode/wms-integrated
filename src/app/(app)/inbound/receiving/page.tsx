@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { EmptyState } from "@/components/layout/empty-state";
 import { Notice } from "@/components/layout/notice";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -55,11 +55,11 @@ export default async function ReceivingQueuePage({ searchParams }: { searchParam
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader title={t("title")} description={t("description")} />
+      <PageHero title={t("title")} description={t("description")} />
       <Notice searchParams={raw} />
 
       {canReceive && (
-        <Card>
+        <Card className="dash-rise bg-gradient-to-br from-brand-teal/[0.07] to-card [--i:1]">
           <CardContent className="pt-6">
             <form action={openReceivingByNumberAction} className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="min-w-0 flex-1 space-y-1.5">
@@ -80,7 +80,7 @@ export default async function ReceivingQueuePage({ searchParams }: { searchParam
         </Card>
       )}
 
-      <Card className="gap-0 overflow-hidden py-0">
+      <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:2]">
         <CardHeader className="border-b py-4">
           <CardTitle className="text-base">{t("inProgress")}</CardTitle>
         </CardHeader>

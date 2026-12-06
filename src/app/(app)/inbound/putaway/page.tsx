@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { EmptyState } from "@/components/layout/empty-state";
 import { Notice } from "@/components/layout/notice";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -50,11 +50,11 @@ export default async function PutawayListPage({ searchParams }: { searchParams: 
   };
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <PageHeader title={t("title")} description={t("description")} />
+    <div className="mx-auto max-w-5xl space-y-6">
+      <PageHero title={t("title")} description={t("description")} />
       <Notice searchParams={raw} />
 
-      <Card className="gap-0 overflow-hidden py-0">
+      <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:1]">
         {tasks.length === 0 ? (
           <EmptyState icon={MapPin} title={t("empty")} description={t("emptyHint")} />
         ) : (
