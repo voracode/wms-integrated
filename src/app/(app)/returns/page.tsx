@@ -9,7 +9,7 @@ import { Pagination } from "@/components/data/pagination";
 import { SortHeader } from "@/components/data/sort-header";
 import { EmptyState } from "@/components/layout/empty-state";
 import { Notice } from "@/components/layout/notice";
-import { PageHeader } from "@/components/layout/page-header";
+import { PageHero } from "@/components/layout/page-hero";
 import { AutoRefresh } from "@/components/shell/auto-refresh";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -86,13 +86,13 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <AutoRefresh seconds={60} />
-      <PageHeader
+      <PageHero
         title={t("title")}
         description={t("description")}
-        className="mb-0"
         actions={
           canIntake && (
-            <Button asChild>
+            // The banner is dark, so its button is the light secondary one.
+            <Button asChild variant="secondary">
               <Link href={`${BASE}/new`}>
                 <Plus aria-hidden />
                 {t("newButton")}
@@ -103,14 +103,14 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
       />
       <Notice searchParams={raw} />
 
-      <section aria-label={t("kpiLabel")} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard icon={Hourglass} accent="amber" label={t("kpis.pending")} value={String(count("RMA_PENDING"))} hint={t("kpis.pendingHint")} tone={count("RMA_PENDING") > 0 ? "warning" : undefined} />
-        <KpiCard icon={Truck} accent="navy" label={t("kpis.arrival")} value={String(count("AUTHORIZED"))} hint={t("kpis.arrivalHint")} />
-        <KpiCard icon={ClipboardCheck} accent="teal" label={t("kpis.inspection")} value={String(count("RECEIVED"))} hint={t("kpis.inspectionHint")} />
-        <KpiCard icon={Scale} accent="navy" label={t("kpis.decision")} value={String(count("INSPECTED"))} hint={t("kpis.decisionHint")} />
+      <section aria-label={t("kpiLabel")} className="dash-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard rich icon={Hourglass} accent="amber" label={t("kpis.pending")} value={String(count("RMA_PENDING"))} hint={t("kpis.pendingHint")} tone={count("RMA_PENDING") > 0 ? "warning" : undefined} />
+        <KpiCard rich icon={Truck} accent="navy" label={t("kpis.arrival")} value={String(count("AUTHORIZED"))} hint={t("kpis.arrivalHint")} />
+        <KpiCard rich icon={ClipboardCheck} accent="teal" label={t("kpis.inspection")} value={String(count("RECEIVED"))} hint={t("kpis.inspectionHint")} />
+        <KpiCard rich icon={Scale} accent="navy" label={t("kpis.decision")} value={String(count("INSPECTED"))} hint={t("kpis.decisionHint")} />
       </section>
 
-      <Card className="gap-0 overflow-hidden py-0">
+      <Card className="dash-rise gap-0 overflow-hidden py-0 [--i:5]">
         <div className="border-b p-4">
           <ListToolbar
             placeholder={t("searchPlaceholder")}
