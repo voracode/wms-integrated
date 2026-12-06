@@ -1,8 +1,11 @@
-import { AlertTriangle, ArrowRight, CalendarClock, ClipboardCheck, PackageOpen, ShoppingCart, Warehouse, Boxes, Coins, type LucideIcon } from "lucide-react";
+import {
+  AlertTriangle, ArrowLeftRight, ArrowRight, CalendarClock, ClipboardCheck, ClipboardList, ListChecks, PackageOpen, ShoppingCart, Undo2, Warehouse, Boxes, Coins,
+  type LucideIcon,
+} from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -67,27 +70,44 @@ export default async function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <header className="space-y-1">
-        {/* The logo's navy → teal → amber sweep, as a small signature under the greeting. */}
-        <span aria-hidden className="mb-2 block h-1 w-14 rounded-full bg-gradient-to-r from-brand-navy via-brand-teal to-brand-amber" />
-        <h1 className="text-2xl font-semibold tracking-tight">{t("greeting", { name: firstName })}</h1>
-        <p className="text-sm text-muted-foreground">{t("subtitle", { warehouse: where, date: formatDate(now, locale, "long") })}</p>
+      <header className="dash-hero dash-rise relative overflow-hidden rounded-2xl px-6 py-7 text-white shadow-md sm:px-8 sm:py-9">
+        <div aria-hidden className="dash-hero-dots absolute inset-0" />
+        {/* Two quiet rings with a node on each, the logo's data-point motif; tucked into the right edge. */}
+        <div aria-hidden className="absolute top-1/2 right-24 hidden size-0 sm:block">
+          <span className="absolute top-0 left-0 size-[21rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-white/15" />
+          <span className="absolute top-0 left-0 size-[13rem] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/15" />
+          <div className="auth-orbit" style={{ "--orbit-size": "13rem", "--orbit-start": "-40deg", "--orbit-duration": "26s" } as CSSProperties}>
+            <span className="auth-orbit-node size-2.5 bg-brand-amber shadow-[0_0_16px_4px_rgba(230,140,45,0.5)]" />
+          </div>
+          <div className="auth-orbit" style={{ "--orbit-size": "21rem", "--orbit-start": "120deg", "--orbit-duration": "58s", "--orbit-direction": "reverse" } as CSSProperties}>
+            <span className="auth-orbit-node size-2 bg-[#2bb3a0] shadow-[0_0_14px_3px_rgba(43,179,160,0.45)]" />
+          </div>
+        </div>
+
+        <div className="relative space-y-1.5">
+          {/* The logo's navy → teal → amber sweep, as a small signature above the greeting. */}
+          <span aria-hidden className="mb-3 block h-1 w-14 rounded-full bg-gradient-to-r from-[#8fb0e4] via-[#2bb3a0] to-brand-amber" />
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{t("greeting", { name: firstName })}</h1>
+          <p className="text-sm text-white/75 sm:text-base">{t("subtitle", { warehouse: where, date: formatDate(now, locale, "long") })}</p>
+        </div>
       </header>
 
       <section aria-label={t("kpis.label")} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi
           icon={Boxes}
+          index={1}
           accent="navy"
           label={t("kpis.unitsAvailable")}
           value={formatQuantity(data.stock.unitsAvailable, locale)}
           hint={t("kpis.unitsHint", { reserved: formatQuantity(data.stock.unitsReserved, locale) })}
         />
         {data.stock.value !== null && (
-          <Kpi icon={Coins} accent="teal" label={t("kpis.stockValue")} value={formatUSD(data.stock.value)} hint={t("kpis.valueHint")} />
+          <Kpi icon={Coins} index={2} accent="teal" label={t("kpis.stockValue")} value={formatUSD(data.stock.value)} hint={t("kpis.valueHint")} />
         )}
         {data.orders && (
           <Kpi
             icon={ShoppingCart}
+            index={3}
             accent="amber"
             label={t("kpis.ordersInQueue")}
             value={formatQuantity(data.orders.open, locale)}
@@ -98,6 +118,7 @@ export default async function DashboardPage() {
         {data.inbound && (
           <Kpi
             icon={PackageOpen}
+            index={4}
             accent="teal"
             label={t("kpis.inboundPending")}
             value={formatQuantity(data.inbound.openPurchaseOrders, locale)}
@@ -115,13 +136,22 @@ export default async function DashboardPage() {
             linkLabel={tNav("salesOrders")}
             empty={data.orders.urgent.length === 0 ? t("panels.urgentEmpty") : undefined}
             className="lg:col-span-2"
+            index={5}
           >
-            <ul className="divide-y">
+            <ul className="space-y-1">
               {data.orders.urgent.map((order) => (
                 <li key={order.id}>
+                  {/* The left edge shows how late the order is at a glance: red overdue, amber urgent or high, teal otherwise. */}
                   <Link
                     href={`/outbound/orders/${order.id}`}
-                    className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1.5 px-1 py-2.5 hover:bg-muted/60 sm:flex-nowrap"
+                    className={cn(
+                      "flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border-l-[3px] px-3 py-2.5 transition-colors hover:bg-muted/70 sm:flex-nowrap",
+                      order.slaDueAt.getTime() < now.getTime()
+                        ? "border-l-destructive"
+                        : order.priority === "URGENT" || order.priority === "HIGH"
+                          ? "border-l-brand-amber"
+                          : "border-l-brand-teal",
+                    )}
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
@@ -152,13 +182,16 @@ export default async function DashboardPage() {
             href="/inventory/batches"
             linkLabel={tNav("batchesExpiry")}
             empty={data.expiry.items.length === 0 ? t("panels.expiringEmpty", { days: EXPIRY_HORIZON_DAYS }) : undefined}
+            index={6}
           >
-            <ul className="divide-y">
+            <ul className="space-y-1">
               {data.expiry.items.map((batch) => {
                 const days = daysUntil(batch.expiryDate, now);
                 const tone: Tone = days < 0 ? "danger" : days <= 7 ? "danger" : "warning";
+                // Time left of the alert window: a short bar means the batch is close to its date.
+                const left = Math.min(100, Math.max(6, (days / EXPIRY_HORIZON_DAYS) * 100));
                 return (
-                  <li key={batch.batchId} className="flex min-h-14 items-center gap-3 px-1 py-2.5">
+                  <li key={batch.batchId} className="flex min-h-14 items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-muted/70">
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">
                         <span className="tabular font-mono">{batch.skuCode}</span>
@@ -167,6 +200,9 @@ export default async function DashboardPage() {
                       <p className="text-xs text-muted-foreground tabular">
                         {t("batchLine", { batch: batch.batchNo, qty: formatQuantity(batch.quantity, locale), date: formatDateOnlyDisplay(batch.expiryDate, locale) })}
                       </p>
+                      <div aria-hidden className="mt-1.5 h-1 overflow-hidden rounded-full bg-muted">
+                        <div className={cn("h-full rounded-full", tone === "danger" ? "bg-destructive" : "bg-brand-amber")} style={{ width: `${left}%` }} />
+                      </div>
                     </div>
                     <Badge variant="outline" className={cn("whitespace-nowrap", TONE_CLASSES[tone])}>
                       {days < 0 ? t("expired") : t("expiresIn", { days })}
@@ -179,25 +215,35 @@ export default async function DashboardPage() {
         )}
 
         {data.approvals && (
-          <Panel title={t("panels.approvals")} icon={ClipboardCheck} empty={sumValues(data.approvals) === 0 ? t("panels.approvalsEmpty") : undefined}>
-            <ul className="divide-y">
+          <Panel title={t("panels.approvals")} icon={ClipboardCheck} index={7} empty={sumValues(data.approvals) === 0 ? t("panels.approvalsEmpty") : undefined}>
+            {/* One tile per kind of approval, each in a brand colour, with the count as the main figure. */}
+            <ul className="grid grid-cols-2 gap-3">
               {(
                 [
-                  ["counts", "/inventory/cycle-counts"],
-                  ["transfers", "/inventory/transfers"],
-                  ["requisitions", "/inventory/replenishment"],
-                  ["returns", "/returns"],
+                  ["counts", "/inventory/cycle-counts", ListChecks, "navy"],
+                  ["transfers", "/inventory/transfers", ArrowLeftRight, "teal"],
+                  ["requisitions", "/inventory/replenishment", ClipboardList, "amber"],
+                  ["returns", "/returns", Undo2, "navy"],
                 ] as const
               )
                 .filter(([key]) => data.approvals![key] > 0)
-                .map(([key, href]) => (
+                .map(([key, href, Icon, accent]) => (
                   <li key={key}>
-                    <Link href={href} className="flex min-h-12 items-center justify-between gap-3 px-1 py-2.5 hover:bg-muted/60">
-                      <span className="text-sm">{t(`approvalItems.${key}`)}</span>
-                      <span className="flex items-center gap-2">
-                        <Badge className="tabular">{data.approvals![key]}</Badge>
-                        <ArrowRight className="size-4 text-muted-foreground" aria-hidden />
+                    <Link
+                      href={href}
+                      className={cn(
+                        "group relative flex h-full flex-col gap-3 overflow-hidden rounded-xl border bg-gradient-to-br to-card p-4 transition hover:-translate-y-0.5 hover:shadow-md",
+                        ACCENTS[accent].tint,
+                      )}
+                    >
+                      <span className="flex items-center justify-between">
+                        <span className={cn("grid size-8 place-items-center rounded-lg", ACCENTS[accent].chip)}>
+                          <Icon className="size-4" aria-hidden />
+                        </span>
+                        <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
                       </span>
+                      <span className="tabular text-3xl leading-none font-semibold tracking-tight">{data.approvals![key]}</span>
+                      <span className="text-sm text-muted-foreground">{t(`approvalItems.${key}`)}</span>
                     </Link>
                   </li>
                 ))}
@@ -213,27 +259,38 @@ const sumValues = (record: Record<string, number>) => Object.values(record).redu
 
 /** The logo's three colours, used to tell the KPI tiles apart at a glance. */
 const ACCENTS = {
-  navy: { bar: "bg-brand-navy", chip: "bg-brand-navy/10 text-brand-navy" },
-  teal: { bar: "bg-brand-teal", chip: "bg-brand-teal/12 text-brand-teal" },
-  amber: { bar: "bg-brand-amber", chip: "bg-brand-amber/15 text-warning" },
+  navy: { bar: "bg-brand-navy", chip: "bg-brand-navy/10 text-brand-navy", tint: "from-brand-navy/[0.08]" },
+  teal: { bar: "bg-brand-teal", chip: "bg-brand-teal/12 text-brand-teal", tint: "from-brand-teal/[0.10]" },
+  amber: { bar: "bg-brand-amber", chip: "bg-brand-amber/15 text-warning", tint: "from-brand-amber/[0.12]" },
 } as const;
 
+/** Sets the delay of the rise-in animation: higher index, later. */
+const rise = (index: number) => ({ "--i": index }) as CSSProperties;
+
 function Kpi({
-  icon: Icon, label, value, hint, tone, accent,
-}: { icon: LucideIcon; label: string; value: string; hint?: string; tone?: Tone; accent: keyof typeof ACCENTS }) {
+  icon: Icon, label, value, hint, tone, accent, index,
+}: { icon: LucideIcon; label: string; value: string; hint?: string; tone?: Tone; accent: keyof typeof ACCENTS; index: number }) {
   const colours = ACCENTS[accent];
   return (
-    <Card className="relative gap-3 overflow-hidden py-5">
+    <Card
+      style={rise(index)}
+      className={cn(
+        "dash-rise relative gap-3 overflow-hidden bg-gradient-to-br to-card py-5 transition hover:-translate-y-0.5 hover:shadow-md",
+        tone === "danger" ? "from-destructive/[0.08]" : tone === "warning" ? "from-warning/[0.10]" : colours.tint,
+      )}
+    >
       {/* A warning or breach recolours the tile; otherwise it keeps its brand colour. */}
       <span aria-hidden className={cn("absolute inset-x-0 top-0 h-[3px]", tone === "danger" ? "bg-destructive" : tone === "warning" ? "bg-warning" : colours.bar)} />
+      {/* A large, faint copy of the icon fills the corner so the tile has some depth. */}
+      <Icon aria-hidden className="pointer-events-none absolute -right-4 -bottom-5 size-24 text-foreground opacity-[0.05]" strokeWidth={1.25} />
       <CardHeader className="flex-row items-center justify-between gap-2 px-5">
         <CardDescription className="text-sm font-medium">{label}</CardDescription>
-        <span className={cn("grid size-9 place-items-center rounded-lg", tone ? TONE_CLASSES[tone] : colours.chip)}>
+        <span className={cn("grid size-9 place-items-center rounded-lg ring-1 ring-current/10", tone ? TONE_CLASSES[tone] : colours.chip)}>
           <Icon className="size-[18px]" aria-hidden />
         </span>
       </CardHeader>
-      <CardContent className="space-y-1 px-5">
-        <p className="tabular text-3xl font-semibold tracking-tight">{value}</p>
+      <CardContent className="relative space-y-1 px-5">
+        <p className="tabular text-4xl font-semibold tracking-tight">{value}</p>
         {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       </CardContent>
     </Card>
@@ -241,15 +298,17 @@ function Kpi({
 }
 
 function Panel({
-  title, icon: Icon, href, linkLabel, empty, className, children,
+  title, icon: Icon, href, linkLabel, empty, className, index, children,
 }: {
-  title: string; icon: LucideIcon; href?: string; linkLabel?: string; empty?: string; className?: string; children: ReactNode;
+  title: string; icon: LucideIcon; href?: string; linkLabel?: string; empty?: string; className?: string; index: number; children: ReactNode;
 }) {
   return (
-    <Card className={cn("gap-2 py-4", className)}>
+    <Card style={rise(index)} className={cn("dash-rise gap-3 py-4 transition-shadow hover:shadow-md", className)}>
       <CardHeader className="flex-row items-center justify-between gap-2 px-5">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Icon className="size-4 text-brand-teal" aria-hidden />
+        <CardTitle className="flex items-center gap-2.5 text-base">
+          <span className="grid size-8 place-items-center rounded-lg bg-brand-teal/12 text-brand-teal">
+            <Icon className="size-4" aria-hidden />
+          </span>
           {title}
         </CardTitle>
         {href && linkLabel && (
