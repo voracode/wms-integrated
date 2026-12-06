@@ -249,7 +249,8 @@ function Panel({
   title: string; icon: LucideIcon; href?: string; linkLabel?: string; empty?: string; className?: string; index: number; children: ReactNode;
 }) {
   return (
-    <Card style={rise(index)} className={cn("dash-rise gap-3 py-4 transition-shadow hover:shadow-md", className)}>
+    // min-w-0: a grid item may not shrink below its content by default, and one wide row would then stretch the column past a phone's width.
+    <Card style={rise(index)} className={cn("dash-rise min-w-0 gap-3 py-4 transition-shadow hover:shadow-md", className)}>
       <CardHeader className="flex-row items-center justify-between gap-2 px-5">
         <CardTitle className="flex items-center gap-2.5 text-base">
           <span className="grid size-8 place-items-center rounded-lg bg-brand-teal/12 text-brand-teal">
