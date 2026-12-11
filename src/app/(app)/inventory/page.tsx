@@ -20,6 +20,7 @@ import { formatQuantity } from "@/lib/format";
 import { clampPage, pageWindow, parseListParams, type ListConfig, type RawSearchParams } from "@/lib/list-params";
 import { requirePermission } from "@/lib/rbac/guards";
 import { can } from "@/lib/rbac/permissions";
+import { unitWhere } from "@/lib/unit-context";
 import { getWarehouseScope } from "@/lib/warehouse-context";
 
 const BASE = "/inventory";
@@ -77,9 +78,12 @@ export default async function InventoryOverviewPage({ searchParams }: { searchPa
   for (const row of settings) position(row.skuId).reorderPoint = row._sum.reorderPoint?.toNumber() ?? 0;
 
   const like = { contains: q, mode: "insensitive" as const };
+  // SKUs of the units in scope (their stock can only be in those units' warehouses anyway).
+  const units = await unitWhere();
   const skus = await db.sku.findMany({
     where: {
       status: { not: "DISCONTINUED" },
+      ...units,
       ...(q ? { OR: [{ code: like }, { name: like }, { barcodes: { some: { barcode: { contains: q } } } }] } : {}),
     },
     orderBy: [{ [parsed.sort]: parsed.dir }, { id: "asc" }],
@@ -106,7 +110,7 @@ export default async function InventoryOverviewPage({ searchParams }: { searchPa
 
   // Headline figures.
   // The same population as the table (live SKUs that are stocked here), so the cards and the list always agree.
-  const liveIds = new Set((await db.sku.findMany({ where: { status: { not: "DISCONTINUED" } }, select: { id: true } })).map((s) => s.id));
+  const liveIds = new Set((await db.sku.findMany({ where: { status: { not: "DISCONTINUED" }, ...units }, select: { id: true } })).map((s) => s.id));
   const all = [...positions.entries()].filter(([skuId, p]) => liveIds.has(skuId) && (p.onHand > 0 || p.reorderPoint > 0)).map(([, p]) => p);
   const sum = (pick: (p: Position) => number) => all.reduce((s, p) => s + pick(p), 0);
   const lowCount = all.filter((p) => stateOf(p) === "low").length;

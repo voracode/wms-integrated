@@ -1,4 +1,4 @@
-import NextAuth, { CredentialsSignin } from "next-auth";
+﻿import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { z } from "zod";
 
@@ -75,7 +75,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.authAt = Date.now();
       } else {
         if (sessionExpired(token.authAt, SESSION_ABSOLUTE_MAX_AGE * 1000)) return null;
-        if (!needsRevalidation(token.checkedAt)) return token;
+        // A token from before business units carries no unit claims: refresh it now rather than in a few minutes.
+        if (!needsRevalidation(token.checkedAt) && token.businessUnitIds) return token;
         snapshot = token.uid ? await loadSessionUser(token.uid) : null;
         if (!snapshot) return null;
         // The password changed since this token was issued (reset by an administrator, or changed by the user from
@@ -92,6 +93,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       token.theme = snapshot.theme;
       token.allWarehouses = snapshot.allWarehouses;
       token.warehouseIds = snapshot.warehouseIds;
+      token.allBusinessUnits = snapshot.allBusinessUnits;
+      token.businessUnitIds = snapshot.businessUnitIds;
       token.defaultWarehouseId = snapshot.defaultWarehouseId;
       token.mustChangePassword = snapshot.mustChangePassword;
       token.credential = snapshot.credential;
@@ -107,6 +110,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         theme: token.theme,
         allWarehouses: token.allWarehouses,
         warehouseIds: token.warehouseIds,
+        allBusinessUnits: token.allBusinessUnits === true,
+        businessUnitIds: token.businessUnitIds ?? [],
         defaultWarehouseId: token.defaultWarehouseId,
         mustChangePassword: token.mustChangePassword === true,
       });

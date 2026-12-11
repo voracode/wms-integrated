@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 
 import { ActionForm, Field, FieldCheckbox } from "@/components/forms/action-form";
 import { FormSection } from "@/components/forms/form-section";
+import { UnitField } from "@/components/forms/unit-field";
 import type { FormState } from "@/lib/form-state";
 import { APP_TIMEZONE } from "@/lib/datetime";
 
@@ -25,9 +26,12 @@ interface WarehouseDefaults {
 export async function WarehouseForm({
   action,
   warehouse,
+  unit,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   warehouse?: WarehouseDefaults;
+  /** The unit of the warehouse being edited; left out when creating (the unit then comes from the switcher). */
+  unit?: { code: string; name: string };
 }) {
   const [t, f] = await Promise.all([getTranslations("warehouses"), getTranslations("fields")]);
   const editing = !!warehouse?.id;
@@ -40,6 +44,7 @@ export async function WarehouseForm({
       submitLabel={editing ? undefined : t("create")}
     >
       <FormSection title={t("sections.identity")}>
+        <UnitField locked={unit} className="sm:col-span-2" />
         <Field name="code" label={f("code")} required defaultValue={warehouse?.code} readOnly={editing} maxLength={10} hint={editing ? f("codeLocked") : t("codeHint")} autoFocus={!editing} />
         <Field name="name" label={f("name")} required defaultValue={warehouse?.name} maxLength={120} />
         <Field name="externalId" label={t("externalId")} defaultValue={warehouse?.externalId} maxLength={60} hint={t("externalIdHint")} />

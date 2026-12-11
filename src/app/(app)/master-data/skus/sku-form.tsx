@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 
 import { ActionForm, Field, FieldCheckbox, FieldSelect, FieldTextarea } from "@/components/forms/action-form";
 import { FormSection } from "@/components/forms/form-section";
+import { UnitField } from "@/components/forms/unit-field";
 import type { FormState } from "@/lib/form-state";
 import { COSTING, SIZES, SKU_STATUSES, STRATEGIES, TEMPERATURES, TRACKING } from "@/lib/master-data/schemas";
 
@@ -41,11 +42,14 @@ export async function SkuForm({
   action,
   categories,
   sku,
+  unit,
   readOnly,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   categories: { id: string; code: string; name: string }[];
   sku?: SkuDefaults;
+  /** The unit of the SKU being edited; left out when creating (the unit then comes from the switcher). */
+  unit?: { code: string; name: string };
   readOnly?: boolean;
 }) {
   const [t, f, tTrack, tCost, tTemp, tSize, tStatus] = await Promise.all([
@@ -71,6 +75,7 @@ export async function SkuForm({
       readOnly={readOnly}
     >
       <FormSection title={t("sections.identity")}>
+        <UnitField locked={unit} className="sm:col-span-2" />
         <Field name="code" label={f("code")} required defaultValue={sku?.code} readOnly={editing} maxLength={40} hint={editing ? f("codeLocked") : f("codeHint")} autoFocus={!editing} />
         <Field name="name" label={f("name")} required defaultValue={sku?.name} maxLength={160} />
         <FieldSelect name="categoryId" label={f("category")} required defaultValue={sku?.categoryId} options={categories.map((c) => ({ value: c.id, label: `${c.code} — ${c.name}` }))} emptyLabel={t("chooseCategory")} />

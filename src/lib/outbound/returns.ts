@@ -335,7 +335,8 @@ export async function inspectRma(actor: Actor, rmaId: string, inspections: RmaIn
       const notes = text(inspection.notes, 500);
       let supplierId: string | null = null;
       if (inspection.disposition === "RETURN_TO_SUPPLIER") {
-        if (!inspection.supplierId || !(await tx.supplier.findFirst({ where: { id: inspection.supplierId, isActive: true }, select: { id: true } }))) throw new DomainError("rmaSupplierRequired");
+        // Goods go back to a supplier of the unit that owns them.
+        if (!inspection.supplierId || !(await tx.supplier.findFirst({ where: { id: inspection.supplierId, isActive: true, businessUnitId: line.sku.businessUnitId }, select: { id: true } }))) throw new DomainError("rmaSupplierRequired");
         supplierId = inspection.supplierId;
       }
       await tx.rmaLine.update({ where: { id: line.id }, data: { disposition: inspection.disposition, inspectionNotes: notes, inspectedById: actor.id, inspectedAt: now, supplierId } });
@@ -384,7 +385,7 @@ export async function decideRma(actor: Actor, rmaId: string, decisions: RmaDecis
       if (line.serialNumberId && (d.restock + d.toSupplier + d.writeOff !== 1 || !Number.isInteger(d.restock))) throw new DomainError("rmaWrongSerial");
       if (d.toSupplier > 0) {
         const supplierId = d.supplierId ?? line.supplierId;
-        if (!supplierId || !(await tx.supplier.findFirst({ where: { id: supplierId, isActive: true }, select: { id: true } }))) throw new DomainError("rmaSupplierRequired");
+        if (!supplierId || !(await tx.supplier.findFirst({ where: { id: supplierId, isActive: true, businessUnitId: line.sku.businessUnitId }, select: { id: true } }))) throw new DomainError("rmaSupplierRequired");
         await tx.rmaLine.update({ where: { id: line.id }, data: { supplierId } });
       }
       const batchId = await batchOf(tx, line);

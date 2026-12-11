@@ -18,6 +18,7 @@ import { getDb } from "@/lib/db";
 import { clampPage, pageWindow, parseListParams, type ListConfig, type RawSearchParams } from "@/lib/list-params";
 import { requirePermission } from "@/lib/rbac/guards";
 import { can } from "@/lib/rbac/permissions";
+import { unitWhere } from "@/lib/unit-context";
 import { getWarehouseScope } from "@/lib/warehouse-context";
 
 import { activateSuppliersAction, deactivateSuppliersAction } from "./actions";
@@ -49,6 +50,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
   const { q, filters } = parsed;
   const like = { contains: q, mode: "insensitive" as const };
   const where = {
+    ...(await unitWhere()),
     ...(q ? { OR: [{ code: like }, { name: like }, { contactName: like }, { email: like }, { city: like }] } : {}),
     ...(filters.status === "ACTIVE" ? { isActive: true } : filters.status === "INACTIVE" ? { isActive: false } : {}),
   };

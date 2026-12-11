@@ -17,9 +17,17 @@ export interface SessionUser {
   role: RoleName;
   locale: "en" | "tet" | "pt" | "id";
   theme: "LIGHT" | "DARK" | "SYSTEM";
-  /** True = every active warehouse; `warehouseIds` is then informational. */
+  /**
+   * True = every active warehouse of every unit; `warehouseIds` is then informational. Only a user who may see every
+   * business unit can hold it: a user limited to some units gets the warehouses of those units listed instead.
+   */
   allWarehouses: boolean;
+  /** Active warehouses the user may use, already limited to the business units they may see. */
   warehouseIds: string[];
+  /** True = every business unit of the group (group mode available); `businessUnitIds` is then informational. */
+  allBusinessUnits: boolean;
+  /** Active business units the user may see. */
+  businessUnitIds: string[];
   defaultWarehouseId: string | null;
   mustChangePassword: boolean;
   /**
@@ -50,12 +58,17 @@ const getDummyHash = () => (dummyHash ??= hash(randomUUID(), 12));
 
 /** Load the current snapshot of a user for a session; null if missing or deactivated. */
 export async function loadSessionUser(userId: string): Promise<SessionUser | null> {
-  const user = await getDb().user.findUnique({
+  const db = getDb();
+  const user = await db.user.findUnique({
     where: { id: userId },
-    include: { warehouseAccess: { select: { warehouseId: true, warehouse: { select: { isActive: true } } } } },
+    include: {
+      warehouseAccess: { select: { warehouseId: true, warehouse: { select: { isActive: true, businessUnitId: true } } } },
+      businessUnitAccess: { select: { businessUnitId: true, businessUnit: { select: { isActive: true } } } },
+    },
   });
   if (!user || !user.isActive || !isRoleName(user.role)) return null;
 
+  const access = await effectiveAccess(user);
   return {
     id: user.id,
     email: user.email,
@@ -63,12 +76,41 @@ export async function loadSessionUser(userId: string): Promise<SessionUser | nul
     role: user.role,
     locale: user.locale,
     theme: user.theme,
-    allWarehouses: user.allWarehouses,
-    warehouseIds: user.warehouseAccess.filter((a) => a.warehouse.isActive).map((a) => a.warehouseId),
+    ...access,
     defaultWarehouseId: user.defaultWarehouseId,
     mustChangePassword: user.mustChangePassword,
     credential: credentialStamp(user.passwordHash),
   };
+}
+
+interface AccessSource {
+  allWarehouses: boolean;
+  allBusinessUnits: boolean;
+  warehouseAccess: { warehouseId: string; warehouse: { isActive: boolean; businessUnitId: string } }[];
+  businessUnitAccess: { businessUnitId: string; businessUnit: { isActive: boolean } }[];
+}
+
+/**
+ * What a user may actually reach: the warehouses granted to them, but only inside the business units granted to them.
+ * "All warehouses" without "all units" becomes the explicit list of the warehouses of their units, so every existing
+ * warehouse check (which trusts `allWarehouses`) also keeps them inside their units.
+ */
+export async function effectiveAccess(
+  user: AccessSource,
+): Promise<Pick<SessionUser, "allWarehouses" | "warehouseIds" | "allBusinessUnits" | "businessUnitIds">> {
+  const db = getDb();
+  const businessUnitIds = user.allBusinessUnits
+    ? (await db.businessUnit.findMany({ where: { isActive: true }, select: { id: true }, orderBy: { code: "asc" } })).map((u) => u.id)
+    : user.businessUnitAccess.filter((a) => a.businessUnit.isActive).map((a) => a.businessUnitId);
+  const units = new Set(businessUnitIds);
+
+  if (user.allWarehouses && user.allBusinessUnits) {
+    return { allWarehouses: true, warehouseIds: [], allBusinessUnits: true, businessUnitIds };
+  }
+  const warehouseIds = user.allWarehouses
+    ? (await db.warehouse.findMany({ where: { isActive: true, businessUnitId: { in: businessUnitIds } }, select: { id: true } })).map((w) => w.id)
+    : user.warehouseAccess.filter((a) => a.warehouse.isActive && units.has(a.warehouse.businessUnitId)).map((a) => a.warehouseId);
+  return { allWarehouses: false, warehouseIds, allBusinessUnits: user.allBusinessUnits, businessUnitIds };
 }
 
 /**

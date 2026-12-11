@@ -10,6 +10,7 @@ import { formError, formValues, parseForm, type FormState } from "@/lib/form-sta
 import { parseIndexedLines, purchaseOrderHeaderSchema } from "@/lib/inbound/po-schema";
 import { cancelPurchaseOrder, closePurchaseOrder, createPurchaseOrder, releasePurchaseOrder } from "@/lib/inbound/purchase-orders";
 import { assertPermission } from "@/lib/rbac/guards";
+import { unitWhere } from "@/lib/unit-context";
 import { isUuid } from "@/lib/validation";
 
 const LIST = "/inbound/purchase-orders";
@@ -97,6 +98,9 @@ export async function searchSkusForPoAction(query: string, supplierId: string): 
   const skus = await getDb().sku.findMany({
     where: {
       status: "ACTIVE",
+      // SKUs of the chosen supplier's unit (a unit buys only its own SKUs); before a supplier is chosen, of the units in scope.
+      ...(await unitWhere()),
+      ...(isUuid(parsed.data.supplierId) ? { businessUnit: { suppliers: { some: { id: parsed.data.supplierId } } } } : {}),
       OR: [{ code: like }, { name: like }, { barcodes: { some: { barcode: { contains: parsed.data.q } } } }],
     },
     orderBy: { code: "asc" },

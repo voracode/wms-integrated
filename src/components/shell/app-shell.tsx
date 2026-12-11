@@ -2,7 +2,7 @@
 
 import { ChevronsLeft, ChevronsRight, Menu, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 
 import { BrandLockup } from "@/components/brand/brand-mark";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { GlobalSearch } from "./global-search";
 import { LanguageSwitcher } from "./language-switcher";
 import { SidebarNav } from "./sidebar-nav";
 import { ThemeToggle } from "./theme-toggle";
+import { UnitSwitcher, type UnitOption } from "./unit-switcher";
 import { UserMenu } from "./user-menu";
 import { WarehouseSwitcher, type WarehouseOption } from "./warehouse-switcher";
 
@@ -25,6 +26,8 @@ export const SIDEBAR_COOKIE = "wms_sidebar";
 interface AppShellProps {
   sections: NavSection[];
   user: { name: string; email: string; role: RoleName };
+  units: UnitOption[];
+  selectedUnit: string;
   warehouses: WarehouseOption[];
   selectedWarehouse: string;
   initialCollapsed: boolean;
@@ -36,13 +39,17 @@ interface AppShellProps {
  * bar with warehouse switcher, global search, Dili clock, language, theme and
  * the user menu. Touch targets stay ≥ 44px below the lg breakpoint for tablets.
  */
-export function AppShell({ sections, user, warehouses, selectedWarehouse, initialCollapsed, children }: AppShellProps) {
+export function AppShell({ sections, user, units, selectedUnit, warehouses, selectedWarehouse, initialCollapsed, children }: AppShellProps) {
   const t = useTranslations("topbar");
   const tShell = useTranslations("shell");
   const tApp = useTranslations("app");
   const tSearch = useTranslations("search");
 
   const [collapsed, setCollapsed] = useState(initialCollapsed);
+  // The selected unit's colour marks the top bar, so whose stock is on screen is visible from across the room.
+  // Group mode and units without a colour keep the plain bar.
+  const accent = units.find((u) => u.id === selectedUnit)?.accentColor ?? null;
+  const accentStyle = (accent ? { "--unit-accent": accent } : {}) as CSSProperties;
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
@@ -109,11 +116,15 @@ export function AppShell({ sections, user, warehouses, selectedWarehouse, initia
         </Sheet>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-background/85 px-2 backdrop-blur sm:px-4">
+          <header
+            style={accentStyle}
+            className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-t-[3px] border-b border-t-[color:var(--unit-accent,transparent)] bg-background/85 px-2 backdrop-blur sm:px-4"
+          >
             <Button variant="ghost" size="icon" className="size-11 lg:hidden" onClick={() => setMenuOpen(true)} aria-label={t("openMenu")}>
               <Menu aria-hidden />
             </Button>
 
+            <UnitSwitcher units={units} selected={selectedUnit} />
             <WarehouseSwitcher warehouses={warehouses} selected={selectedWarehouse} />
 
             <div className="mx-auto hidden w-full max-w-xl flex-1 md:block">

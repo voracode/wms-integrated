@@ -62,15 +62,19 @@ export async function createTransfer(actor: Actor, input: CreateTransferInput): 
   if (input.lines.some((l) => !isValidQuantity(l.qty))) throw new DomainError("invalidQuantity");
 
   return getDb().$transaction(async (tx) => {
-    const from = await tx.warehouse.findFirst({ where: { id: input.fromWarehouseId, isActive: true }, select: { id: true, code: true } });
-    const to = await tx.warehouse.findFirst({ where: { id: input.toWarehouseId, isActive: true }, select: { id: true, code: true } });
+    const from = await tx.warehouse.findFirst({ where: { id: input.fromWarehouseId, isActive: true }, select: { id: true, code: true, businessUnitId: true } });
+    const to = await tx.warehouse.findFirst({ where: { id: input.toWarehouseId, isActive: true }, select: { id: true, code: true, businessUnitId: true } });
     if (!from || !to) throw new DomainError("warehouseRequired");
+    // Stock moves between warehouses of one unit here. Moving goods to another unit is a sale between two companies
+    // (inter-unit transfer, a later phase), not a transfer.
+    if (from.businessUnitId !== to.businessUnitId) throw new DomainError("businessUnitMismatch");
 
     const skus = await tx.sku.findMany({
       where: { id: { in: input.lines.map((l) => l.skuId) }, status: "ACTIVE" },
       include: { batches: { where: { isDefault: true }, select: { id: true } } },
     });
     if (skus.length !== input.lines.length) throw new DomainError("poInactiveSku");
+    if (skus.some((s) => s.businessUnitId !== from.businessUnitId)) throw new DomainError("businessUnitMismatch");
     // Serial numbers would have to be picked and moved one by one; that screen does not exist yet.
     const serial = skus.find((s) => s.trackingType === "SERIAL");
     if (serial) throw new DomainError("transferSerialUnsupported", { sku: serial.code });

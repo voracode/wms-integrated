@@ -41,6 +41,8 @@ export async function changePasswordAction(_previous: FormState, formData: FormD
     role: session.user.role,
     allWarehouses: session.user.allWarehouses,
     warehouseIds: session.user.warehouseIds,
+    allBusinessUnits: session.user.allBusinessUnits,
+    businessUnitIds: session.user.businessUnitIds,
     ipAddress: clientIpFrom(h),
     userAgent: h.get("user-agent"),
   };

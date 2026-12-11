@@ -6,7 +6,9 @@ import { z } from "zod";
 
 import { audit, pick, selectedIds, snapshot } from "@/lib/actions/context";
 import { getDb } from "@/lib/db";
+import { DomainError } from "@/lib/domain";
 import { formError, formValues, parseForm, uniqueViolation, type FormState } from "@/lib/form-state";
+import { brandIdFor } from "@/lib/master-data/brands";
 import {
   skuBarcodeSchema,
   skuSchema,
@@ -15,6 +17,7 @@ import {
   TEMPERATURES,
 } from "@/lib/master-data/schemas";
 import { assertPermission, assertWarehouseAccess } from "@/lib/rbac/guards";
+import { getUnitScope, resolveTargetUnit, visibleUnitIds } from "@/lib/unit-context";
 import { code as codeField, isUuid, oneOf, text } from "@/lib/validation";
 
 const LIST = "/master-data/skus";
@@ -26,6 +29,13 @@ const AUDITED = [
 
 const barcodeField = (fields: string[] | null) => (fields?.some((f) => f.includes("barcode")) ? "barcode" : "code");
 
+/** A category a SKU of this unit may use: a group-wide one or one of the same unit. */
+const categoryOfUnit = (id: string, businessUnitId: string, activeOnly: boolean) =>
+  getDb().skuCategory.findFirst({
+    where: { id, ...(activeOnly ? { isActive: true } : {}), OR: [{ businessUnitId: null }, { businessUnitId }] },
+    select: { id: true },
+  });
+
 // ── SKU ──────────────────────────────────────────────────────────────────────
 
 export async function createSkuAction(_previous: FormState, formData: FormData): Promise<FormState> {
@@ -35,7 +45,14 @@ export async function createSkuAction(_previous: FormState, formData: FormData):
   if (!parsed.ok) return parsed.state;
 
   const db = getDb();
-  const category = await db.skuCategory.findFirst({ where: { id: parsed.data.categoryId, isActive: true }, select: { id: true } });
+  let businessUnitId: string;
+  try {
+    businessUnitId = await resolveTargetUnit(values.businessUnitId || null);
+  } catch (error) {
+    if (error instanceof DomainError) return formError(values, error.code, { businessUnitId: "invalidValue" });
+    throw error;
+  }
+  const category = await categoryOfUnit(parsed.data.categoryId, businessUnitId, true);
   if (!category) return formError(values, "invalidCategory", { categoryId: "invalidValue" });
 
   // Optional first barcode, entered on the create form. Same rules as adding a barcode later: a code longer
@@ -48,7 +65,8 @@ export async function createSkuAction(_previous: FormState, formData: FormData):
   let id: string;
   try {
     id = await db.$transaction(async (tx) => {
-      const sku = await tx.sku.create({ data: parsed.data });
+      const brandId = await brandIdFor(tx, businessUnitId, parsed.data.brand);
+      const sku = await tx.sku.create({ data: { ...parsed.data, businessUnitId, brandId } });
       // Every SKU owns one default batch: untracked stock sits in it, which keeps the
       // balance key (bin, sku, batch, status) free of NULLs.
       await tx.batch.create({ data: { skuId: sku.id, batchNo: "DEFAULT", isDefault: true, notes: "System batch for untracked stock" } });
@@ -72,13 +90,15 @@ export async function updateSkuAction(_previous: FormState, formData: FormData):
   const session = await assertPermission("masterdata.manage");
   const values = formValues(formData);
   const db = getDb();
-  const existing = isUuid(values.id) ? await db.sku.findUnique({ where: { id: values.id } }) : null;
+  const existing = isUuid(values.id)
+    ? await db.sku.findFirst({ where: { id: values.id, businessUnitId: { in: await visibleUnitIds() } } })
+    : null;
   if (!existing) return formError(values, "notFound");
 
   const parsed = parseForm(skuSchema, values);
   if (!parsed.ok) return parsed.state;
 
-  const category = await db.skuCategory.findFirst({ where: { id: parsed.data.categoryId }, select: { id: true } });
+  const category = await categoryOfUnit(parsed.data.categoryId, existing.businessUnitId, false);
   if (!category) return formError(values, "invalidCategory", { categoryId: "invalidValue" });
 
   // Changing HOW a SKU is tracked after stock exists would make history unreadable.
@@ -93,7 +113,8 @@ export async function updateSkuAction(_previous: FormState, formData: FormData):
 
   const { code: _locked, ...data } = parsed.data;
   await db.$transaction(async (tx) => {
-    const updated = await tx.sku.update({ where: { id: existing.id }, data });
+    const brandId = await brandIdFor(tx, existing.businessUnitId, data.brand);
+    const updated = await tx.sku.update({ where: { id: existing.id }, data: { ...data, brandId } });
     await audit(tx, session, {
       action: "sku.update",
       entityType: "Sku",
@@ -110,11 +131,12 @@ export async function updateSkuAction(_previous: FormState, formData: FormData):
 async function setStatus(formData: FormData, status: "ACTIVE" | "INACTIVE"): Promise<never> {
   const session = await assertPermission("masterdata.manage");
   const db = getDb();
+  const units = await visibleUnitIds();
   let updated = 0;
 
   await db.$transaction(async (tx) => {
     for (const id of selectedIds(formData)) {
-      const sku = await tx.sku.findUnique({ where: { id }, select: { status: true } });
+      const sku = await tx.sku.findFirst({ where: { id, businessUnitId: { in: units } }, select: { status: true } });
       if (!sku || sku.status === status) continue;
       await tx.sku.update({ where: { id }, data: { status } });
       await audit(tx, session, { action: status === "ACTIVE" ? "sku.activate" : "sku.deactivate", entityType: "Sku", entityId: id, before: { status: sku.status }, after: { status } });
@@ -136,9 +158,13 @@ export async function deactivateSkusAction(formData: FormData): Promise<void> {
 
 // ── barcodes ─────────────────────────────────────────────────────────────────
 
+/** The SKU named by the form, if it belongs to a unit the user may see. */
 async function skuOr404(values: Record<string, string>) {
-  const sku = isUuid(values.skuId) ? await getDb().sku.findUnique({ where: { id: values.skuId }, select: { id: true } }) : null;
-  return sku;
+  return isUuid(values.skuId) ? visibleSku(values.skuId) : null;
+}
+
+async function visibleSku(id: string) {
+  return getDb().sku.findFirst({ where: { id, businessUnitId: { in: await visibleUnitIds() } }, select: { id: true, businessUnitId: true } });
 }
 
 export async function addBarcodeAction(_previous: FormState, formData: FormData): Promise<FormState> {
@@ -171,6 +197,7 @@ export async function removeBarcodeAction(formData: FormData): Promise<void> {
   const session = await assertPermission("masterdata.manage");
   const parsed = rowSchema.safeParse(formValues(formData));
   if (!parsed.success) redirect(LIST);
+  if (!(await visibleSku(parsed.data.skuId))) redirect(LIST);
 
   await getDb().$transaction(async (tx) => {
     const removed = await tx.skuBarcode.findFirst({ where: { id: parsed.data.rowId, skuId: parsed.data.skuId } });
@@ -187,6 +214,7 @@ export async function setPrimaryBarcodeAction(formData: FormData): Promise<void>
   const session = await assertPermission("masterdata.manage");
   const parsed = rowSchema.safeParse(formValues(formData));
   if (!parsed.success) redirect(LIST);
+  if (!(await visibleSku(parsed.data.skuId))) redirect(LIST);
 
   await getDb().$transaction(async (tx) => {
     const target = await tx.skuBarcode.findFirst({ where: { id: parsed.data.rowId, skuId: parsed.data.skuId } });
@@ -211,7 +239,8 @@ export async function addSkuSupplierAction(_previous: FormState, formData: FormD
   if (!parsed.ok) return parsed.state;
 
   const db = getDb();
-  const supplier = await db.supplier.findFirst({ where: { id: parsed.data.supplierId, isActive: true }, select: { id: true } });
+  // A SKU is bought only from suppliers of its own unit.
+  const supplier = await db.supplier.findFirst({ where: { id: parsed.data.supplierId, isActive: true, businessUnitId: sku.businessUnitId }, select: { id: true } });
   if (!supplier) return formError(values, "invalidSupplier", { supplierId: "invalidValue" });
 
   try {
@@ -233,6 +262,7 @@ export async function removeSkuSupplierAction(formData: FormData): Promise<void>
   const session = await assertPermission("masterdata.manage");
   const parsed = rowSchema.safeParse(formValues(formData));
   if (!parsed.success) redirect(LIST);
+  if (!(await visibleSku(parsed.data.skuId))) redirect(LIST);
 
   await getDb().$transaction(async (tx) => {
     const link = await tx.skuSupplier.findFirst({ where: { id: parsed.data.rowId, skuId: parsed.data.skuId } });
@@ -249,6 +279,7 @@ export async function setPreferredSupplierAction(formData: FormData): Promise<vo
   const session = await assertPermission("masterdata.manage");
   const parsed = rowSchema.safeParse(formValues(formData));
   if (!parsed.success) redirect(LIST);
+  if (!(await visibleSku(parsed.data.skuId))) redirect(LIST);
 
   await getDb().$transaction(async (tx) => {
     const link = await tx.skuSupplier.findFirst({ where: { id: parsed.data.rowId, skuId: parsed.data.skuId } });
@@ -275,6 +306,10 @@ export async function saveSkuWarehouseSettingAction(_previous: FormState, formDa
   const session = await assertWarehouseAccess(parsed.data.warehouseId);
 
   const db = getDb();
+  // A SKU is stocked only in warehouses of its own unit.
+  if (!(await db.warehouse.findFirst({ where: { id: parsed.data.warehouseId, businessUnitId: sku.businessUnitId }, select: { id: true } }))) {
+    return formError(values, "businessUnitMismatch", { warehouseId: "invalidValue" });
+  }
   // The pick face must be a real bin of THAT warehouse, never an id from the client taken on trust.
   if (parsed.data.defaultPickBinId) {
     const bin = await db.bin.findFirst({ where: { id: parsed.data.defaultPickBinId, warehouseId: parsed.data.warehouseId }, select: { id: true } });
@@ -318,9 +353,15 @@ export async function createCategoryAction(_previous: FormState, formData: FormD
   const parsed = parseForm(categorySchema, values);
   if (!parsed.ok) return parsed.state;
 
+  // A category belongs to the selected unit. In group mode it is shared by the whole group, which only a user who
+  // sees every unit may create.
+  const scope = await getUnitScope();
+  const businessUnitId = scope.current?.id ?? null;
+  if (!businessUnitId && !session.user.allBusinessUnits) return formError(values, "businessUnitRequired");
+
   try {
     await getDb().$transaction(async (tx) => {
-      const created = await tx.skuCategory.create({ data: parsed.data });
+      const created = await tx.skuCategory.create({ data: { ...parsed.data, businessUnitId } });
       await audit(tx, session, { action: "category.create", entityType: "SkuCategory", entityId: created.id, after: snapshot(created) });
     });
   } catch (error) {
@@ -336,10 +377,13 @@ export async function toggleCategoryAction(formData: FormData): Promise<void> {
   const session = await assertPermission("masterdata.manage");
   const id = formValues(formData).id;
   if (!isUuid(id)) redirect(`${LIST}/categories`);
+  const units = await visibleUnitIds();
 
   await getDb().$transaction(async (tx) => {
     const category = await tx.skuCategory.findUnique({ where: { id } });
     if (!category) return;
+    // A group-wide category is switched off for every unit, so only a user who sees every unit may do it.
+    if (category.businessUnitId === null ? !session.user.allBusinessUnits : !units.includes(category.businessUnitId)) return;
     await tx.skuCategory.update({ where: { id }, data: { isActive: !category.isActive } });
     await audit(tx, session, { action: category.isActive ? "category.deactivate" : "category.activate", entityType: "SkuCategory", entityId: id, before: { isActive: category.isActive }, after: { isActive: !category.isActive } });
   });

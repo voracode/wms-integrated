@@ -99,6 +99,8 @@ export default async function UserPage({ params, searchParams }: Props) {
             role: user.role,
             allWarehouses: user.allWarehouses,
             warehouseIds: user.warehouseIds,
+            allBusinessUnits: user.allBusinessUnits,
+            businessUnitIds: user.businessUnitIds,
             defaultWarehouseId: user.defaultWarehouseId,
           }}
         />

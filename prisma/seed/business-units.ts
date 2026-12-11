@@ -1,4 +1,7 @@
 import type { Brand, BusinessUnit } from "../../src/generated/prisma/client";
+// The app's rule (also the migration's), so seed, migration and app agree on brand codes.
+import { brandCode } from "../../src/lib/master-data/brands";
+
 import type { Db } from "./context";
 
 export type BusinessUnitCode = "VRK" | "BRD" | "TTD" | "LIC";
@@ -37,13 +40,6 @@ export async function seedBusinessUnits(db: Db): Promise<Record<BusinessUnitCode
   return units;
 }
 
-/**
- * Brand code from a brand name: upper case, every run of other characters becomes one "-". The migration that
- * turned the free-text brands into Brand rows uses the same rule, so seed and migration agree on codes.
- */
-export function brandCode(name: string): string {
-  return name.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
-}
 
 /** The brand of a unit with this name, created on first use. */
 export async function upsertBrand(db: Db, businessUnitId: string, name: string): Promise<Brand> {

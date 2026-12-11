@@ -596,7 +596,13 @@
     "settingNotInteger": "Masukkan bilangan bulat.",
     "settingListInvalid": "Masukkan 1 sampai 6 bilangan bulat yang dipisahkan koma.",
     "settingThresholdsInvalid": "A harus di atas 0 dan di bawah B, dan B paling besar 100.",
-    "settingAccountInvalid": "Masukkan kode akun (huruf, angka, titik, atau tanda hubung, hingga 12 karakter) dan nama hingga 80 karakter."
+    "settingAccountInvalid": "Masukkan kode akun (huruf, angka, titik, atau tanda hubung, hingga 12 karakter) dan nama hingga 80 karakter.",
+    "businessUnitRequired": "Pilih unit usaha dulu: keluar dari mode grup ke satu unit, atau pilih unit di formulir.",
+    "businessUnitMismatch": "Data ini milik unit usaha yang berbeda dan tidak bisa dipakai bersama.",
+    "userAllUnitsRole": "Hanya super administrator atau auditor keuangan yang boleh melihat semua unit usaha.",
+    "userNeedsUnit": "Berikan pengguna minimal satu unit usaha.",
+    "userUnitUnknown": "Salah satu unit usaha yang dipilih tidak ada.",
+    "userWarehouseOutsideUnits": "Setiap gudang (dan gudang default) harus milik salah satu unit usaha pengguna."
   },
   "search": {
     "label": "Pencarian global",
@@ -3116,5 +3122,23 @@
       "shipments": "Pengiriman",
       "manifests": "Manifes"
     }
+  },
+  "units": {
+    "unit": "Unit usaha",
+    "units": "Unit usaha",
+    "switchUnit": "Ganti unit usaha",
+    "groupMode": "Seluruh grup",
+    "groupModeHint": "Semua unit berdampingan",
+    "noUnit": "Belum ada unit usaha",
+    "groupWide": "Seluruh grup",
+    "chooseUnit": "Pilih unit…",
+    "unitFromSwitcher": "Unit yang dipilih di bagian atas layar.",
+    "unitGroupModeHint": "Mode grup aktif: pilih unit pemilik data ini.",
+    "newCategoryScope": "Kategori baru masuk ke: {scope}.",
+    "allUnits": "Semua unit usaha",
+    "allUnitsHint": "Termasuk unit yang ditambahkan nanti, dan bisa beralih ke mode grup.",
+    "unitAccess": "Unit usaha",
+    "unitAccessHint": "Pengguna hanya melihat gudang, SKU, pemasok, dan kanal milik unit ini. Gudang unit lain diabaikan.",
+    "noUnits": "Tidak ada unit usaha"
   }
 }

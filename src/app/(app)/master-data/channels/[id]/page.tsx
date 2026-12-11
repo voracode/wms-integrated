@@ -13,6 +13,7 @@ import { getDb } from "@/lib/db";
 import { formatQuantity } from "@/lib/format";
 import { requirePermission } from "@/lib/rbac/guards";
 import { can } from "@/lib/rbac/permissions";
+import { requireVisibleUnit } from "@/lib/unit-context";
 import { isUuid } from "@/lib/validation";
 
 import { updateChannelAction } from "../actions";
@@ -27,6 +28,7 @@ async function load(idParam: string) {
   const channel = await getDb().salesChannel.findUnique({
     where: { id: idParam },
     include: {
+      businessUnit: { select: { code: true, name: true } },
       _count: { select: { orders: true, listings: true } },
       listings: {
         orderBy: { sku: { code: "asc" } },
@@ -39,6 +41,7 @@ async function load(idParam: string) {
     },
   });
   if (!channel) notFound();
+  await requireVisibleUnit(channel.businessUnitId);
   return channel;
 }
 
@@ -77,7 +80,7 @@ export default async function ChannelPage({ params, searchParams }: Props) {
         ))}
       </dl>
 
-      <ChannelForm action={updateChannelAction} channel={channel} readOnly={!canManage} />
+      <ChannelForm action={updateChannelAction} channel={channel} unit={channel.businessUnit} readOnly={!canManage} />
 
       <Card>
         <CardHeader>

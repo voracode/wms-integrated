@@ -8,7 +8,12 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { createUser } from "../admin/users";
+import { loadSessionUser } from "../auth/authenticate";
 import { getDb } from "../db";
+import { canUseBusinessUnit, type Actor } from "../domain";
+import { createPurchaseOrder } from "../inbound/purchase-orders";
+import { createTransfer } from "../inventory/transfers";
 
 const db = getDb();
 const uid = randomUUID().slice(0, 8).toUpperCase();
@@ -16,6 +21,7 @@ const uid = randomUUID().slice(0, 8).toUpperCase();
 let vrk: { id: string };
 let brd: { id: string };
 let categoryId: string;
+let admin: Actor;
 const createdWarehouses: string[] = [];
 
 /** A warehouse of the given unit. Codes start with "Z" so suites that take "the first active warehouse by code" keep theirs. */
@@ -36,6 +42,8 @@ beforeAll(async () => {
   brd = await db.businessUnit.findUniqueOrThrow({ where: { code: "BRD" }, select: { id: true } });
   // GRO is a group-wide category (no unit), so SKUs of any unit may use it.
   categoryId = (await db.skuCategory.findUniqueOrThrow({ where: { code: "GRO" } })).id;
+  const adminUser = await db.user.findUniqueOrThrow({ where: { email: "admin@wms.local" } });
+  admin = { id: adminUser.id, email: adminUser.email, role: adminUser.role, allWarehouses: true, warehouseIds: [] };
 });
 
 afterAll(async () => {
@@ -120,5 +128,96 @@ describe("moving a row to another unit", () => {
       await tx.sku.update({ where: { id: sku.id }, data: { businessUnitId: brd.id } });
     });
     expect((await db.sku.findUniqueOrThrow({ where: { id: sku.id } })).businessUnitId).toBe(brd.id);
+  });
+});
+
+describe("a user limited to some units", () => {
+  /** A user written straight to the database, so the session snapshot is tested apart from the admin screen's rules. */
+  async function userWith(data: { allWarehouses: boolean; allBusinessUnits: boolean; units: string[]; warehouses: string[] }) {
+    return db.user.create({
+      data: {
+        email: `bu-${randomUUID().slice(0, 8)}@example.test`, name: "Unit test user", role: "FINANCE_AUDITOR", passwordHash: "x",
+        allWarehouses: data.allWarehouses, allBusinessUnits: data.allBusinessUnits,
+        businessUnitAccess: { create: data.units.map((businessUnitId) => ({ businessUnitId })) },
+        warehouseAccess: { create: data.warehouses.map((warehouseId) => ({ warehouseId })) },
+      },
+    });
+  }
+
+  it("with 'all warehouses' gets only the warehouses of their units, never the flag itself", async () => {
+    const [branditall, vorakai] = [await newWarehouse(brd.id, "ACC1"), await newWarehouse(vrk.id, "ACC2")];
+    const user = await userWith({ allWarehouses: true, allBusinessUnits: false, units: [brd.id], warehouses: [] });
+    const session = await loadSessionUser(user.id);
+    expect(session?.allWarehouses).toBe(false);
+    expect(session?.allBusinessUnits).toBe(false);
+    expect(session?.businessUnitIds).toEqual([brd.id]);
+    expect(session?.warehouseIds).toContain(branditall.id);
+    expect(session?.warehouseIds).not.toContain(vorakai.id);
+    expect(session?.warehouseIds).not.toContain((await db.warehouse.findUniqueOrThrow({ where: { code: "DIL" } })).id);
+  });
+
+  it("loses a warehouse granted outside their units", async () => {
+    const vorakai = await newWarehouse(vrk.id, "ACC3");
+    const user = await userWith({ allWarehouses: false, allBusinessUnits: false, units: [brd.id], warehouses: [vorakai.id] });
+    expect((await loadSessionUser(user.id))?.warehouseIds).toEqual([]);
+  });
+
+  it("with every unit and every warehouse keeps both flags", async () => {
+    const user = await userWith({ allWarehouses: true, allBusinessUnits: true, units: [], warehouses: [] });
+    const session = await loadSessionUser(user.id);
+    expect(session?.allWarehouses).toBe(true);
+    expect(session?.allBusinessUnits).toBe(true);
+    expect(session?.businessUnitIds).toEqual(expect.arrayContaining([vrk.id, brd.id]));
+  });
+
+  it("is checked by the domain guard", () => {
+    const limited = { allWarehouses: false, allBusinessUnits: false, businessUnitIds: [brd.id] };
+    expect(canUseBusinessUnit(limited, brd.id)).toBe(true);
+    expect(canUseBusinessUnit(limited, vrk.id)).toBe(false);
+    // System and API actors say nothing about units: allowed every warehouse means allowed every unit.
+    expect(canUseBusinessUnit({ allWarehouses: true }, vrk.id)).toBe(true);
+    expect(canUseBusinessUnit({ allWarehouses: false }, vrk.id)).toBe(false);
+  });
+});
+
+describe("user administration", () => {
+  const newUser = (extra: Record<string, unknown>) => ({
+    email: `bu-admin-${randomUUID().slice(0, 8)}@example.test`, name: "Unit admin test", role: "OPERATOR" as const, warehouseIds: [] as string[], ...extra,
+  });
+
+  it("gives a user without explicit units the units of their warehouses", async () => {
+    const dil = await db.warehouse.findUniqueOrThrow({ where: { code: "DIL" } });
+    const { id } = await createUser(admin, newUser({ warehouseIds: [dil.id], defaultWarehouseId: dil.id }));
+    const access = await db.userBusinessUnit.findMany({ where: { userId: id } });
+    expect(access.map((a) => a.businessUnitId)).toEqual([vrk.id]);
+  });
+
+  it("refuses a warehouse outside the chosen units", async () => {
+    const dil = await db.warehouse.findUniqueOrThrow({ where: { code: "DIL" } });
+    await expect(createUser(admin, newUser({ warehouseIds: [dil.id], businessUnitIds: [brd.id] }))).rejects.toThrow(/userWarehouseOutsideUnits/);
+  });
+
+  it("keeps 'all units' for the roles that may hold 'all warehouses'", async () => {
+    const dil = await db.warehouse.findUniqueOrThrow({ where: { code: "DIL" } });
+    await expect(createUser(admin, newUser({ warehouseIds: [dil.id], allBusinessUnits: true }))).rejects.toThrow(/userAllUnitsRole/);
+  });
+});
+
+describe("documents of one unit", () => {
+  it("refuse a supplier or SKU of another unit on a purchase order", async () => {
+    const warehouse = await newWarehouse(vrk.id, "PO");
+    const supplier = await db.supplier.create({ data: { code: `SUP-BU2-${uid}`, name: "Branditall supplier 2", businessUnitId: brd.id } });
+    const sku = await newSku(vrk.id, "PO");
+    await expect(
+      createPurchaseOrder(admin, { supplierId: supplier.id, warehouseId: warehouse.id, expectedDate: null, notes: null, release: false, lines: [{ skuId: sku.id, qty: 1, unitCost: "1.0000" }] }),
+    ).rejects.toThrow(/businessUnitMismatch/);
+  });
+
+  it("refuse a stock transfer to another unit's warehouse", async () => {
+    const [from, to] = [await newWarehouse(vrk.id, "TR1"), await newWarehouse(brd.id, "TR2")];
+    const sku = await newSku(vrk.id, "TR");
+    await expect(
+      createTransfer(admin, { fromWarehouseId: from.id, toWarehouseId: to.id, notes: null, submit: false, lines: [{ skuId: sku.id, qty: 1 }] }),
+    ).rejects.toThrow(/businessUnitMismatch/);
   });
 });

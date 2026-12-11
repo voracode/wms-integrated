@@ -7,6 +7,7 @@ import { z } from "zod";
 import { signOut } from "@/auth";
 import { getDb } from "@/lib/db";
 import { getSession } from "@/lib/rbac/guards";
+import { ALL_UNITS, getAccessibleUnits, UNIT_COOKIE } from "@/lib/unit-context";
 import { ALL_WAREHOUSES, getAccessibleWarehouses, WAREHOUSE_COOKIE } from "@/lib/warehouse-context";
 import { isLocale, LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE } from "@/i18n/config";
 
@@ -57,6 +58,23 @@ export async function setWarehouseAction(value: string): Promise<{ ok: boolean }
   if (!allowed) return { ok: false };
 
   (await cookies()).set(WAREHOUSE_COOKIE, value, { ...cookieBase, httpOnly: true, maxAge: LOCALE_COOKIE_MAX_AGE });
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/**
+ * Business-unit switcher. The value is checked against the user's real access, never trusted. The warehouse cookie is
+ * left alone: if it names a warehouse of another unit, the warehouse scope falls back to one of the new unit.
+ */
+export async function setUnitAction(value: string): Promise<{ ok: boolean }> {
+  const session = await getSession();
+  if (!session) return { ok: false };
+
+  const available = await getAccessibleUnits();
+  const allowed = value === ALL_UNITS ? available.length > 1 : available.some((u) => u.id === value);
+  if (!allowed) return { ok: false };
+
+  (await cookies()).set(UNIT_COOKIE, value, { ...cookieBase, httpOnly: true, maxAge: LOCALE_COOKIE_MAX_AGE });
   revalidatePath("/", "layout");
   return { ok: true };
 }

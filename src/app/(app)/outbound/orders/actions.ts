@@ -221,7 +221,8 @@ export async function searchSkusForOrderAction(textToFind: string, warehouseId: 
   const db = getDb();
   const like = { contains: query, mode: "insensitive" as const };
   const skus = await db.sku.findMany({
-    where: { status: "ACTIVE", OR: [{ code: like }, { name: like }, { barcodes: { some: { barcode: { contains: query } } } }] },
+    // Only SKUs of the warehouse's unit can be sold from it.
+    where: { status: "ACTIVE", businessUnit: { warehouses: { some: { id: warehouseId } } }, OR: [{ code: like }, { name: like }, { barcodes: { some: { barcode: { contains: query } } } }] },
     orderBy: { code: "asc" },
     take: 8,
     select: { id: true, code: true, name: true, listPrice: true },

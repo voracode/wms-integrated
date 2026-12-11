@@ -161,7 +161,8 @@ export async function searchSkusForTransferAction(text: string, fromWarehouseId:
   const db = getDb();
   const like = { contains: query, mode: "insensitive" as const };
   const skus = await db.sku.findMany({
-    where: { status: "ACTIVE", trackingType: { not: "SERIAL" }, OR: [{ code: like }, { name: like }, { barcodes: { some: { barcode: { contains: query } } } }] },
+    // Only SKUs of the source warehouse's unit can be moved from it.
+    where: { status: "ACTIVE", trackingType: { not: "SERIAL" }, businessUnit: { warehouses: { some: { id: fromWarehouseId } } }, OR: [{ code: like }, { name: like }, { barcodes: { some: { barcode: { contains: query } } } }] },
     orderBy: { code: "asc" },
     take: 8,
     select: { id: true, code: true, name: true },

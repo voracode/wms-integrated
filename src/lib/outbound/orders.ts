@@ -78,10 +78,12 @@ export async function createSalesOrderTx(tx: Tx, input: CreateOrderInput, actor:
 
   const [channel, warehouse] = await Promise.all([
     tx.salesChannel.findFirst({ where: { id: input.salesChannelId, isActive: true } }),
-    tx.warehouse.findFirst({ where: { id: input.warehouseId, isActive: true }, select: { id: true, code: true } }),
+    tx.warehouse.findFirst({ where: { id: input.warehouseId, isActive: true }, select: { id: true, code: true, businessUnitId: true } }),
   ]);
   if (!channel) throw new DomainError("channelRequired");
   if (!warehouse) throw new DomainError("warehouseRequired");
+  // A channel sells the stock of its own unit, shipped from that unit's warehouses.
+  if (channel.businessUnitId !== warehouse.businessUnitId) throw new DomainError("businessUnitMismatch");
   if (actor) requireWarehouse(actor, warehouse.id);
   if (input.preferredCourierId && !(await tx.courier.findFirst({ where: { id: input.preferredCourierId, isActive: true }, select: { id: true } }))) {
     throw new DomainError("courierRequired");
@@ -100,6 +102,7 @@ export async function createSalesOrderTx(tx: Tx, input: CreateOrderInput, actor:
   if (input.shippingFee !== undefined && !(Number.isFinite(input.shippingFee) && input.shippingFee >= 0 && input.shippingFee < 1e9)) throw new DomainError("invalidPrice");
   const skus = await tx.sku.findMany({ where: { id: { in: [...wanted.keys()] }, status: "ACTIVE" } });
   if (skus.length !== wanted.size) throw new DomainError("skuNotOrderable");
+  if (skus.some((s) => s.businessUnitId !== warehouse.businessUnitId)) throw new DomainError("businessUnitMismatch");
   for (const sku of skus) {
     const qty = wanted.get(sku.id)!.qty;
     if (!isValidQuantity(qty)) throw new DomainError("invalidQuantity");

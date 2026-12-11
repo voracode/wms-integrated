@@ -596,7 +596,13 @@
     "settingNotInteger": "Enter a whole number.",
     "settingListInvalid": "Enter between 1 and 6 whole numbers separated by commas.",
     "settingThresholdsInvalid": "A must be above 0 and below B, and B can be at most 100.",
-    "settingAccountInvalid": "Enter an account code (letters, digits, dots or hyphens, up to 12 characters) and a name of up to 80 characters."
+    "settingAccountInvalid": "Enter an account code (letters, digits, dots or hyphens, up to 12 characters) and a name of up to 80 characters.",
+    "businessUnitRequired": "Choose a business unit first: switch from group mode to one unit, or pick the unit on the form.",
+    "businessUnitMismatch": "These records belong to different business units and cannot be used together.",
+    "userAllUnitsRole": "Only a super administrator or a finance auditor may see every business unit.",
+    "userNeedsUnit": "Give the user at least one business unit.",
+    "userUnitUnknown": "One of the chosen business units does not exist.",
+    "userWarehouseOutsideUnits": "Every warehouse (and the default warehouse) must belong to one of the user's business units."
   },
   "search": {
     "label": "Global search",
@@ -3116,5 +3122,23 @@
       "shipments": "Shipments",
       "manifests": "Manifests"
     }
+  },
+  "units": {
+    "unit": "Business unit",
+    "units": "Business units",
+    "switchUnit": "Switch business unit",
+    "groupMode": "Whole group",
+    "groupModeHint": "Every unit side by side",
+    "noUnit": "No business unit assigned",
+    "groupWide": "Group-wide",
+    "chooseUnit": "Choose a unit…",
+    "unitFromSwitcher": "The unit selected at the top of the screen.",
+    "unitGroupModeHint": "Group mode is on: choose the unit this record belongs to.",
+    "newCategoryScope": "New categories belong to: {scope}.",
+    "allUnits": "All business units",
+    "allUnitsHint": "Includes units added later, and lets the user switch to group mode.",
+    "unitAccess": "Business units",
+    "unitAccessHint": "The user only sees the warehouses, SKUs, suppliers and channels of these units. Warehouses of other units are ignored.",
+    "noUnits": "No business unit"
   }
 }

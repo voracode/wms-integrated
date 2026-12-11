@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 
 import { ActionForm, Field, FieldCheckbox, FieldTextarea } from "@/components/forms/action-form";
 import { FormSection } from "@/components/forms/form-section";
+import { UnitField } from "@/components/forms/unit-field";
 import type { FormState } from "@/lib/form-state";
 
 interface SupplierDefaults {
@@ -24,10 +25,13 @@ interface SupplierDefaults {
 export async function SupplierForm({
   action,
   supplier,
+  unit,
   readOnly,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   supplier?: SupplierDefaults;
+  /** The unit of the supplier being edited; left out when creating (the unit then comes from the switcher). */
+  unit?: { code: string; name: string };
   readOnly?: boolean;
 }) {
   const [t, f] = await Promise.all([getTranslations("suppliers"), getTranslations("fields")]);
@@ -42,6 +46,7 @@ export async function SupplierForm({
       readOnly={readOnly}
     >
       <FormSection title={t("sections.identity")}>
+        <UnitField locked={unit} className="sm:col-span-2" />
         <Field name="code" label={f("code")} required defaultValue={supplier?.code} readOnly={editing} maxLength={30} hint={editing ? f("codeLocked") : f("codeHint")} autoFocus={!editing} />
         <Field name="name" label={f("name")} required defaultValue={supplier?.name} maxLength={120} />
         <Field name="taxId" label={f("taxId")} defaultValue={supplier?.taxId} maxLength={40} />

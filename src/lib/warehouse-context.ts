@@ -5,6 +5,7 @@ import { cache } from "react";
 
 import { getDb } from "./db";
 import { getSession } from "./rbac/guards";
+import { getUnitScope } from "./unit-context";
 
 export const WAREHOUSE_COOKIE = "wms_warehouse";
 /** Cookie / action value meaning "aggregate across everything I may see". */
@@ -14,6 +15,7 @@ export interface WarehouseSummary {
   id: string;
   code: string;
   name: string;
+  businessUnitId: string;
 }
 
 export interface WarehouseScope {
@@ -27,18 +29,36 @@ export interface WarehouseScope {
   current: WarehouseSummary | null;
 }
 
-/** Active warehouses this user may use: all of them, or only the assigned ones. */
+/**
+ * Active warehouses this user may use (all of them, or only the assigned ones) inside the business unit in scope: in
+ * group mode, those of every unit they may see.
+ */
 export const getAccessibleWarehouses = cache(async (): Promise<WarehouseSummary[]> => {
-  const session = await getSession();
+  const [session, units] = await Promise.all([getSession(), getUnitScope()]);
   if (!session) return [];
   const { allWarehouses, warehouseIds } = session.user;
 
   return getDb().warehouse.findMany({
-    where: { isActive: true, ...(allWarehouses ? {} : { id: { in: warehouseIds } }) },
-    select: { id: true, code: true, name: true },
+    where: { isActive: true, businessUnitId: { in: units.ids }, ...(allWarehouses ? {} : { id: { in: warehouseIds } }) },
+    select: { id: true, code: true, name: true, businessUnitId: true },
     orderBy: { name: "asc" },
   });
 });
+
+/**
+ * Active warehouses of one business unit that this user may use, whatever unit is selected: for a record of that unit
+ * opened by id (a SKU's per-warehouse settings), whose warehouses are the only ones it can be stocked in.
+ */
+export async function getUserWarehousesOfUnit(businessUnitId: string): Promise<WarehouseSummary[]> {
+  const session = await getSession();
+  if (!session) return [];
+  const { allWarehouses, warehouseIds } = session.user;
+  return getDb().warehouse.findMany({
+    where: { isActive: true, businessUnitId, ...(allWarehouses ? {} : { id: { in: warehouseIds } }) },
+    select: { id: true, code: true, name: true, businessUnitId: true },
+    orderBy: { name: "asc" },
+  });
+}
 
 /**
  * The warehouse context for this request. The cookie is only a preference: it is

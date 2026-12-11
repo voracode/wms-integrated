@@ -596,7 +596,13 @@
     "settingNotInteger": "Introduza um número inteiro.",
     "settingListInvalid": "Introduza entre 1 e 6 números inteiros separados por vírgulas.",
     "settingThresholdsInvalid": "A tem de ser superior a 0 e inferior a B, e B pode ser no máximo 100.",
-    "settingAccountInvalid": "Introduza um código de conta (letras, algarismos, pontos ou hífenes, até 12 caracteres) e um nome com até 80 caracteres."
+    "settingAccountInvalid": "Introduza um código de conta (letras, algarismos, pontos ou hífenes, até 12 caracteres) e um nome com até 80 caracteres.",
+    "businessUnitRequired": "Escolha primeiro uma unidade de negócio: saia do modo de grupo para uma unidade ou escolha a unidade no formulário.",
+    "businessUnitMismatch": "Estes registos pertencem a unidades de negócio diferentes e não podem ser usados em conjunto.",
+    "userAllUnitsRole": "Só um super administrador ou um auditor financeiro pode ver todas as unidades de negócio.",
+    "userNeedsUnit": "Atribua ao utilizador pelo menos uma unidade de negócio.",
+    "userUnitUnknown": "Uma das unidades de negócio escolhidas não existe.",
+    "userWarehouseOutsideUnits": "Cada armazém (e o armazém predefinido) tem de pertencer a uma das unidades de negócio do utilizador."
   },
   "search": {
     "label": "Pesquisa global",
@@ -3116,5 +3122,23 @@
       "shipments": "Expedições",
       "manifests": "Manifestos"
     }
+  },
+  "units": {
+    "unit": "Unidade de negócio",
+    "units": "Unidades de negócio",
+    "switchUnit": "Mudar de unidade de negócio",
+    "groupMode": "Todo o grupo",
+    "groupModeHint": "Todas as unidades lado a lado",
+    "noUnit": "Sem unidade de negócio atribuída",
+    "groupWide": "Todo o grupo",
+    "chooseUnit": "Escolha uma unidade…",
+    "unitFromSwitcher": "A unidade escolhida no topo do ecrã.",
+    "unitGroupModeHint": "Modo de grupo ativo: escolha a unidade a que este registo pertence.",
+    "newCategoryScope": "As novas categorias pertencem a: {scope}.",
+    "allUnits": "Todas as unidades de negócio",
+    "allUnitsHint": "Inclui unidades criadas mais tarde e permite passar ao modo de grupo.",
+    "unitAccess": "Unidades de negócio",
+    "unitAccessHint": "O utilizador só vê os armazéns, SKUs, fornecedores e canais destas unidades. Armazéns de outras unidades são ignorados.",
+    "noUnits": "Nenhuma unidade de negócio"
   }
 }

@@ -17,6 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { getDb } from "@/lib/db";
 import { clampPage, pageWindow, parseListParams, type ListConfig, type RawSearchParams } from "@/lib/list-params";
 import { requirePermission } from "@/lib/rbac/guards";
+import { unitWhere } from "@/lib/unit-context";
 
 import { activateWarehousesAction, deactivateWarehousesAction } from "./actions";
 
@@ -40,6 +41,7 @@ export default async function WarehousesPage({ searchParams }: { searchParams: P
   const { q, filters } = parsed;
   const like = { contains: q, mode: "insensitive" as const };
   const where = {
+    ...(await unitWhere()),
     ...(q ? { OR: [{ code: like }, { name: like }, { city: like }, { municipality: like }] } : {}),
     ...(filters.status === "ACTIVE" ? { isActive: true } : filters.status === "INACTIVE" ? { isActive: false } : {}),
   };

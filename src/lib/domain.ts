@@ -28,6 +28,12 @@ export interface Actor {
   role: RoleName;
   allWarehouses: boolean;
   warehouseIds: readonly string[];
+  /**
+   * Business units the actor may act for. Left out by system and API actors, which then follow `allWarehouses`
+   * (an actor allowed every warehouse is allowed every unit).
+   */
+  allBusinessUnits?: boolean;
+  businessUnitIds?: readonly string[];
   ipAddress?: string | null;
   userAgent?: string | null;
   /** Where the action came from; defaults to the web UI. REST callers set "API" so the audit trail says so. */
@@ -43,6 +49,16 @@ export function requireCan(actor: Actor, permission: Permission): void {
 
 export function requireWarehouse(actor: Actor, warehouseId: string): void {
   if (!actor.allWarehouses && !actor.warehouseIds.includes(warehouseId)) throw new DomainError("forbidden");
+}
+
+/** May the actor act for this business unit? */
+export function canUseBusinessUnit(actor: Pick<Actor, "allWarehouses" | "allBusinessUnits" | "businessUnitIds">, businessUnitId: string): boolean {
+  if (actor.allBusinessUnits ?? actor.allWarehouses) return true;
+  return (actor.businessUnitIds ?? []).includes(businessUnitId);
+}
+
+export function requireBusinessUnit(actor: Actor, businessUnitId: string): void {
+  if (!canUseBusinessUnit(actor, businessUnitId)) throw new DomainError("forbidden");
 }
 
 /** Audit row for a domain action, written inside the caller's transaction. */

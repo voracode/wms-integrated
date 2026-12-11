@@ -16,6 +16,7 @@ import { loadAllocatableBalances, rankCandidates } from "@/lib/inventory/allocat
 import { requirePermission } from "@/lib/rbac/guards";
 import { can } from "@/lib/rbac/permissions";
 import { isUuid } from "@/lib/validation";
+import { requireVisibleUnit } from "@/lib/unit-context";
 import { getWarehouseScope } from "@/lib/warehouse-context";
 
 type Props = { params: Promise<{ id: string }> };
@@ -30,8 +31,9 @@ export default async function SkuStockPage({ params }: Props) {
   if (!isUuid(id)) notFound();
 
   const db = getDb();
-  const sku = await db.sku.findUnique({ where: { id }, select: { id: true, code: true, name: true, baseUom: true, allocationStrategy: true, costingMethod: true, minRemainingShelfLifeDays: true } });
+  const sku = await db.sku.findUnique({ where: { id }, select: { id: true, code: true, name: true, baseUom: true, allocationStrategy: true, costingMethod: true, minRemainingShelfLifeDays: true, businessUnitId: true } });
   if (!sku) notFound();
+  await requireVisibleUnit(sku.businessUnitId);
 
   const balances = await db.stockBalance.findMany({
     where: { skuId: id, warehouseId: { in: scope.ids }, qtyOnHand: { gt: 0 } },

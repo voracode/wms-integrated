@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDb } from "@/lib/db";
 import { MAX_ORDER_LINES } from "@/lib/outbound/orders";
 import { requirePermission } from "@/lib/rbac/guards";
+import { unitWhere } from "@/lib/unit-context";
 import { getWarehouseScope } from "@/lib/warehouse-context";
 
 import { createOrderAction } from "../actions";
@@ -45,7 +46,7 @@ export default async function NewOrderPage() {
 
   const db = getDb();
   const [channels, couriers] = await Promise.all([
-    db.salesChannel.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true, slaHours: true, type: true } }),
+    db.salesChannel.findMany({ where: { isActive: true, ...(await unitWhere()) }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true, slaHours: true, type: true } }),
     db.courier.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true } }),
   ]);
   // A manual order is normally entered on the manual channel; keep it as the default when there is one.

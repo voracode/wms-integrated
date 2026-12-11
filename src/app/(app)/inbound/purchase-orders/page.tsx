@@ -21,6 +21,7 @@ import { clampPage, pageWindow, parseListParams, type ListConfig, type RawSearch
 import { requirePermission } from "@/lib/rbac/guards";
 import { can } from "@/lib/rbac/permissions";
 import { isUuid } from "@/lib/validation";
+import { unitWhere } from "@/lib/unit-context";
 import { getWarehouseScope } from "@/lib/warehouse-context";
 
 const BASE = "/inbound/purchase-orders";
@@ -62,7 +63,7 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
 
   const db = getDb();
   const [suppliers, total] = await Promise.all([
-    db.supplier.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.supplier.findMany({ where: await unitWhere(), orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.purchaseOrder.count({ where }),
   ]);
   const params = { ...parsed, page: clampPage(parsed.page, total, parsed.pageSize) };

@@ -6,8 +6,10 @@ import { z } from "zod";
 
 import { audit, pick, snapshot } from "@/lib/actions/context";
 import { getDb } from "@/lib/db";
+import { DomainError } from "@/lib/domain";
 import { formError, formValues, parseForm, uniqueViolation, type FormState } from "@/lib/form-state";
 import { assertPermission } from "@/lib/rbac/guards";
+import { resolveTargetUnit, visibleUnitIds } from "@/lib/unit-context";
 import { checkbox, code, isUuid, num, oneOf, text } from "@/lib/validation";
 
 import { CHANNEL_TYPES } from "./channel-types";
@@ -33,10 +35,19 @@ export async function createChannelAction(_previous: FormState, formData: FormDa
   const parsed = parseForm(channelSchema, values);
   if (!parsed.ok) return parsed.state;
 
+  // A channel sells the stock of one unit: the one chosen on the form (group mode) or the selected unit.
+  let businessUnitId: string;
+  try {
+    businessUnitId = await resolveTargetUnit(values.businessUnitId || null);
+  } catch (error) {
+    if (error instanceof DomainError) return formError(values, error.code, { businessUnitId: "invalidValue" });
+    throw error;
+  }
+
   let id: string;
   try {
     id = await getDb().$transaction(async (tx) => {
-      const created = await tx.salesChannel.create({ data: parsed.data });
+      const created = await tx.salesChannel.create({ data: { ...parsed.data, businessUnitId } });
       await audit(tx, session, { action: "channel.create", entityType: "SalesChannel", entityId: created.id, after: snapshot(pick(created, AUDITED)) });
       return created.id;
     });
@@ -59,7 +70,7 @@ export async function updateChannelAction(_previous: FormState, formData: FormDa
   if (!parsed.ok) return parsed.state;
 
   const db = getDb();
-  const existing = isUuid(id) ? await db.salesChannel.findUnique({ where: { id } }) : null;
+  const existing = isUuid(id) ? await db.salesChannel.findFirst({ where: { id, businessUnitId: { in: await visibleUnitIds() } } }) : null;
   if (!existing) return formError(values, "notFound");
 
   await db.$transaction(async (tx) => {

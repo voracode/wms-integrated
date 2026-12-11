@@ -11,7 +11,8 @@ import { formatQuantity } from "@/lib/format";
 import { requirePermission } from "@/lib/rbac/guards";
 import { can } from "@/lib/rbac/permissions";
 import { isUuid } from "@/lib/validation";
-import { getAccessibleWarehouses } from "@/lib/warehouse-context";
+import { requireVisibleUnit } from "@/lib/unit-context";
+import { getUserWarehousesOfUnit } from "@/lib/warehouse-context";
 
 import { updateSkuAction } from "../actions";
 import { SkuForm } from "../sku-form";
@@ -32,20 +33,24 @@ export default async function SkuPage({ params, searchParams }: Props) {
   const sku = await db.sku.findUnique({
     where: { id },
     include: {
+      businessUnit: { select: { code: true, name: true } },
       barcodes: { orderBy: [{ isPrimary: "desc" }, { barcode: "asc" }] },
       suppliers: { include: { supplier: { select: { id: true, code: true, name: true } } }, orderBy: [{ isPreferred: "desc" }, { supplier: { name: "asc" } }] },
     },
   });
   if (!sku) notFound();
+  await requireVisibleUnit(sku.businessUnitId);
 
   const canManage = can(session.user.role, "masterdata.manage");
-  const warehouses = await getAccessibleWarehouses();
+  // A SKU lives in its own unit: its warehouses, categories and suppliers are those of that unit.
+  const warehouses = await getUserWarehousesOfUnit(sku.businessUnitId);
   const linkedIds = sku.suppliers.map((s) => s.supplierId);
   const warehouseIds = warehouses.map((w) => w.id);
+  const ofUnit = { OR: [{ businessUnitId: null }, { businessUnitId: sku.businessUnitId }] };
 
   const [categories, availableSuppliers, settings, stock] = await Promise.all([
-    db.skuCategory.findMany({ where: { OR: [{ isActive: true }, { id: sku.categoryId }] }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }),
-    db.supplier.findMany({ where: { isActive: true, id: { notIn: linkedIds } }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true } }),
+    db.skuCategory.findMany({ where: { AND: [ofUnit, { OR: [{ isActive: true }, { id: sku.categoryId }] }] }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }),
+    db.supplier.findMany({ where: { isActive: true, businessUnitId: sku.businessUnitId, id: { notIn: linkedIds } }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true } }),
     db.skuWarehouseSetting.findMany({ where: { skuId: id, warehouseId: { in: warehouseIds } } }),
     db.stockBalance.groupBy({ by: ["warehouseId", "status"], where: { skuId: id, warehouseId: { in: warehouseIds } }, _sum: { qtyOnHand: true } }),
   ]);
@@ -102,7 +107,7 @@ export default async function SkuPage({ params, searchParams }: Props) {
         </Card>
       )}
 
-      <SkuForm action={updateSkuAction} categories={categories} sku={sku} readOnly={!canManage} />
+      <SkuForm action={updateSkuAction} categories={categories} sku={sku} unit={sku.businessUnit} readOnly={!canManage} />
 
       <BarcodesCard skuId={sku.id} barcodes={sku.barcodes} canManage={canManage} />
       <SuppliersCard

@@ -596,7 +596,13 @@
     "settingNotInteger": "Hatama númeru intreiru.",
     "settingListInvalid": "Hatama númeru intreiru 1 to'o 6, separa ho vírgula.",
     "settingThresholdsInvalid": "A tenke boot liu 0 no kiik liu B, no B bele to'o 100 deit.",
-    "settingAccountInvalid": "Hatama kódigu konta (letra, númeru, pontu ka hífen, to'o karakter 12) no naran to'o karakter 80."
+    "settingAccountInvalid": "Hatama kódigu konta (letra, númeru, pontu ka hífen, to'o karakter 12) no naran to'o karakter 80.",
+    "businessUnitRequired": "Hili uluk unidade negósiu ida: sai husi modu grupu ba unidade ida, ka hili unidade iha formuláriu.",
+    "businessUnitMismatch": "Rejistu sira-ne'e husi unidade negósiu oioin no la bele uza hamutuk.",
+    "userAllUnitsRole": "So super administradór ka auditór finansas mak bele haree unidade negósiu hotu.",
+    "userNeedsUnit": "Fó ba utilizadór unidade negósiu ida pelumenus.",
+    "userUnitUnknown": "Unidade negósiu ida ne'ebé hili la eziste.",
+    "userWarehouseOutsideUnits": "Armazén hotu (no armazén padraun) tenke pertense ba unidade negósiu ida husi utilizadór nian."
   },
   "search": {
     "label": "Buka jerál",
@@ -3116,5 +3122,23 @@
       "shipments": "Haruka",
       "manifests": "Manifestu"
     }
+  },
+  "units": {
+    "unit": "Unidade negósiu",
+    "units": "Unidade negósiu",
+    "switchUnit": "Troka unidade negósiu",
+    "groupMode": "Grupu tomak",
+    "groupModeHint": "Unidade hotu hamutuk",
+    "noUnit": "Seidauk iha unidade negósiu",
+    "groupWide": "Grupu tomak",
+    "chooseUnit": "Hili unidade…",
+    "unitFromSwitcher": "Unidade ne'ebé hili iha ekran nia leten.",
+    "unitGroupModeHint": "Modu grupu ativu: hili unidade ne'ebé na'in ba rejistu ida-ne'e.",
+    "newCategoryScope": "Kategoria foun sai ba: {scope}.",
+    "allUnits": "Unidade negósiu hotu",
+    "allUnitsHint": "Inklui unidade ne'ebé aumenta depois, no bele troka ba modu grupu.",
+    "unitAccess": "Unidade negósiu",
+    "unitAccessHint": "Utilizadór haree de'it armazén, SKU, fornesedór no kanál husi unidade sira-ne'e. Armazén husi unidade seluk la konta.",
+    "noUnits": "La iha unidade negósiu"
   }
 }

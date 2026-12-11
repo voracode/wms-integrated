@@ -3,6 +3,7 @@
 import { getDb } from "@/lib/db";
 import { can } from "@/lib/rbac/permissions";
 import { getSession } from "@/lib/rbac/guards";
+import { unitWhere } from "@/lib/unit-context";
 import { getWarehouseScope } from "@/lib/warehouse-context";
 
 export type SearchHitType = "sku" | "purchaseOrder" | "salesOrder" | "shipment";
@@ -45,7 +46,7 @@ export async function searchAction(rawQuery: string): Promise<SearchResponse> {
   const [skus, purchaseOrders, salesOrders, shipments] = await Promise.all([
     can(role, "inventory.view")
       ? db.sku.findMany({
-          where: { OR: [{ code: like }, { name: like }, { barcodes: { some: { barcode: { contains: query } } } }] },
+          where: { ...(await unitWhere()), OR: [{ code: like }, { name: like }, { barcodes: { some: { barcode: { contains: query } } } }] },
           select: { id: true, code: true, name: true, status: true },
           orderBy: { code: "asc" },
           take: PER_TYPE,

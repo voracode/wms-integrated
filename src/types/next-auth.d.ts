@@ -1,4 +1,4 @@
-import type { DefaultSession } from "next-auth";
+﻿import type { DefaultSession } from "next-auth";
 
 import type { RoleName } from "@/lib/rbac/permissions";
 
@@ -13,6 +13,10 @@ interface AccessClaims {
   allWarehouses: boolean;
   /** Explicit warehouse assignments (UserWarehouse rows). */
   warehouseIds: string[];
+  /** True = may see every business unit of the group (and switch to group mode). */
+  allBusinessUnits: boolean;
+  /** Business units the user may see. */
+  businessUnitIds: string[];
   defaultWarehouseId: string | null;
   /** Set by an administrator's reset (or a fresh account): everything but the password page is closed until it is changed. */
   mustChangePassword: boolean;

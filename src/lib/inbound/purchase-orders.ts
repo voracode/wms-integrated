@@ -39,12 +39,16 @@ export async function createPurchaseOrder(actor: Actor, input: CreatePurchaseOrd
 
   return getDb().$transaction(async (tx) => {
     // Sequential on purpose: one transaction = one connection, which runs one query at a time.
-    const warehouse = await tx.warehouse.findFirst({ where: { id: input.warehouseId, isActive: true }, select: { id: true, code: true } });
-    const supplier = await tx.supplier.findFirst({ where: { id: input.supplierId, isActive: true }, select: { id: true } });
-    const skus = await tx.sku.findMany({ where: { id: { in: input.lines.map((l) => l.skuId) }, status: "ACTIVE" }, select: { id: true } });
+    const warehouse = await tx.warehouse.findFirst({ where: { id: input.warehouseId, isActive: true }, select: { id: true, code: true, businessUnitId: true } });
+    const supplier = await tx.supplier.findFirst({ where: { id: input.supplierId, isActive: true }, select: { id: true, businessUnitId: true } });
+    const skus = await tx.sku.findMany({ where: { id: { in: input.lines.map((l) => l.skuId) }, status: "ACTIVE" }, select: { id: true, businessUnitId: true } });
     if (!warehouse) throw new DomainError("warehouseRequired");
     if (!supplier) throw new DomainError("invalidSupplier");
     if (skus.length !== input.lines.length) throw new DomainError("poInactiveSku");
+    // A unit buys for its own warehouse, from its own suppliers, its own SKUs.
+    if (supplier.businessUnitId !== warehouse.businessUnitId || skus.some((s) => s.businessUnitId !== warehouse.businessUnitId)) {
+      throw new DomainError("businessUnitMismatch");
+    }
 
     const total = input.lines.reduce((sum, l) => sum.add(new Prisma.Decimal(l.unitCost).mul(l.qty)), new Prisma.Decimal(0));
     const now = new Date();

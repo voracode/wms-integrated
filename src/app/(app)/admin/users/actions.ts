@@ -14,6 +14,7 @@ import { locales } from "@/i18n/config";
 
 const LIST = "/admin/users";
 const WAREHOUSE_PREFIX = "warehouse:";
+const UNIT_PREFIX = "unit:";
 
 const emailField = z
   .string()
@@ -31,6 +32,7 @@ const detailsShape = {
   phone: optionalText(40),
   locale: oneOf(locales),
   allWarehouses: checkbox,
+  allBusinessUnits: checkbox,
   defaultWarehouseId: optionalUuid,
 };
 const createSchema = z.object({ email: emailField, ...detailsShape });
@@ -38,7 +40,7 @@ const updateSchema = z.object(detailsShape);
 
 type Details = z.output<typeof updateSchema>;
 
-/** The service's input from the parsed form: the ticked warehouses are fields named `warehouse:<id>`. */
+/** The service's input from the parsed form: the ticked warehouses are fields named `warehouse:<id>`, the ticked units `unit:<id>`. */
 function assignment(details: Details, values: Record<string, string>) {
   return {
     name: details.name,
@@ -48,6 +50,8 @@ function assignment(details: Details, values: Record<string, string>) {
     locale: details.locale,
     allWarehouses: details.allWarehouses,
     warehouseIds: checkedValues(values, WAREHOUSE_PREFIX).filter(isUuid),
+    allBusinessUnits: details.allBusinessUnits,
+    businessUnitIds: checkedValues(values, UNIT_PREFIX).filter(isUuid),
     defaultWarehouseId: details.defaultWarehouseId,
   };
 }

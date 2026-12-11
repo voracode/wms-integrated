@@ -82,7 +82,7 @@ export default async function ReturnPage({ params, searchParams }: Props) {
     ? await db.bin.findFirst({ where: { warehouseId: rma.warehouseId, status: "ACTIVE", zone: { type: "RETURNS", isActive: true } }, orderBy: { code: "asc" }, select: { code: true } })
     : null;
   const suppliers: SupplierOption[] = inspecting
-    ? (await db.supplier.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, take: 500, select: { id: true, code: true, name: true } })).map((s) => ({ id: s.id, label: `${s.code} — ${s.name}` }))
+    ? (await db.supplier.findMany({ where: { isActive: true, businessUnit: { warehouses: { some: { id: rma.warehouseId } } } }, orderBy: { name: "asc" }, take: 500, select: { id: true, code: true, name: true } })).map((s) => ({ id: s.id, label: `${s.code} — ${s.name}` }))
     : [];
 
   const receiveLines: ReceiveLine[] = rma.lines

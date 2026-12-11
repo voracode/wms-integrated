@@ -18,6 +18,8 @@ export interface UserDefaults {
   role?: string;
   allWarehouses?: boolean;
   warehouseIds?: readonly string[];
+  allBusinessUnits?: boolean;
+  businessUnitIds?: readonly string[];
   defaultWarehouseId?: string | null;
 }
 
@@ -26,10 +28,14 @@ export interface UserDefaults {
  * supplies the form, the action and the buttons). The email is the account's identity: typed once, read-only after.
  */
 export async function UserFields({ editing, defaults, lockRole }: { editing: boolean; defaults?: UserDefaults; lockRole?: boolean }) {
-  const [t, tRoles, warehouses] = await Promise.all([
+  const [t, tRoles, warehouses, units] = await Promise.all([
     getTranslations("adminUsers"),
     getTranslations("roles"),
-    getDb().warehouse.findMany({ select: { id: true, code: true, name: true, isActive: true }, orderBy: [{ isActive: "desc" }, { code: "asc" }] }),
+    getDb().warehouse.findMany({
+      select: { id: true, code: true, name: true, isActive: true, businessUnitId: true, businessUnit: { select: { code: true } } },
+      orderBy: [{ isActive: "desc" }, { businessUnit: { code: "asc" } }, { code: "asc" }],
+    }),
+    getDb().businessUnit.findMany({ select: { id: true, code: true, name: true, logoUrl: true, isActive: true }, orderBy: [{ isDefault: "desc" }, { code: "asc" }] }),
   ]);
 
   return (
@@ -64,11 +70,21 @@ export async function UserFields({ editing, defaults, lockRole }: { editing: boo
         <UserAccessFields
           roles={ROLES.map((role) => ({ value: role, label: tRoles(role) }))}
           allWarehouseRoles={ALL_WAREHOUSE_ROLES}
-          warehouses={warehouses.map((warehouse) => ({ id: warehouse.id, code: warehouse.code, name: warehouse.name, inactive: !warehouse.isActive }))}
+          units={units.map((unit) => ({ id: unit.id, code: unit.code, name: unit.name, logoUrl: unit.logoUrl, inactive: !unit.isActive }))}
+          warehouses={warehouses.map((warehouse) => ({
+            id: warehouse.id,
+            code: warehouse.code,
+            name: warehouse.name,
+            inactive: !warehouse.isActive,
+            businessUnitId: warehouse.businessUnitId,
+            unitCode: warehouse.businessUnit.code,
+          }))}
           defaults={{
             role: defaults?.role ?? "OPERATOR",
             allWarehouses: defaults?.allWarehouses ?? false,
             warehouseIds: defaults?.warehouseIds ?? [],
+            allBusinessUnits: defaults?.allBusinessUnits ?? false,
+            businessUnitIds: defaults?.businessUnitIds ?? [],
             defaultWarehouseId: defaults?.defaultWarehouseId ?? null,
           }}
           lockRole={lockRole}

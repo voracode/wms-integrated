@@ -30,13 +30,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function UsersPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   await requirePermission("users.manage");
   const raw = await searchParams;
-  const [t, tc, tStatus, tRoles, locale, actor] = await Promise.all([
+  const [t, tc, tStatus, tRoles, locale, actor, tu] = await Promise.all([
     getTranslations("adminUsers"),
     getTranslations("common"),
     getTranslations("status"),
     getTranslations("roles"),
     getLocale(),
     currentActor("users.manage"),
+    getTranslations("units"),
   ]);
 
   const parsed = parseListParams(raw, USER_LIST_CONFIG);
@@ -93,6 +94,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                 {sort(t("columns.name"), "name")}
                 {sort(t("columns.email"), "email")}
                 {sort(t("columns.role"), "role")}
+                <TableHead>{tu("units")}</TableHead>
                 <TableHead>{t("columns.warehouses")}</TableHead>
                 {sort(t("columns.lastSignIn"), "lastLoginAt")}
                 <TableHead>{t("columns.status")}</TableHead>
@@ -109,6 +111,9 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                   </TableCell>
                   <TableCell className="text-muted-foreground">{user.email}</TableCell>
                   <TableCell>{tRoles(user.role)}</TableCell>
+                  <TableCell className="max-w-40 truncate font-mono text-xs">
+                    {user.allBusinessUnits ? <span className="font-sans text-sm">{tu("allUnits")}</span> : user.businessUnits.length > 0 ? user.businessUnits.join(", ") : <span className="font-sans text-sm text-muted-foreground">{tu("noUnits")}</span>}
+                  </TableCell>
                   <TableCell className="max-w-56 truncate font-mono text-xs">
                     {user.allWarehouses ? <span className="font-sans text-sm">{t("allWarehouses")}</span> : user.warehouses.length > 0 ? user.warehouses.join(", ") : <span className="font-sans text-sm text-muted-foreground">{t("noWarehouses")}</span>}
                   </TableCell>

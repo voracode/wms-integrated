@@ -13,6 +13,7 @@ import { getDb } from "@/lib/db";
 import { formatDate } from "@/lib/datetime";
 import { requirePermission } from "@/lib/rbac/guards";
 import { can } from "@/lib/rbac/permissions";
+import { requireVisibleUnit } from "@/lib/unit-context";
 import { getWarehouseScope } from "@/lib/warehouse-context";
 import { z } from "zod";
 
@@ -26,10 +27,12 @@ async function load(idParam: string) {
   const supplier = await getDb().supplier.findUnique({
     where: { id: idParam },
     include: {
+      businessUnit: { select: { code: true, name: true } },
       skuLinks: { include: { sku: { select: { id: true, code: true, name: true } } }, orderBy: { sku: { code: "asc" } }, take: 50 },
     },
   });
   if (!supplier) notFound();
+  await requireVisibleUnit(supplier.businessUnitId);
   return supplier;
 }
 
@@ -65,7 +68,7 @@ export default async function SupplierPage({ params, searchParams }: Props) {
       />
       <Notice searchParams={raw} />
 
-      <SupplierForm action={updateSupplierAction} supplier={supplier} readOnly={!canManage} />
+      <SupplierForm action={updateSupplierAction} supplier={supplier} unit={supplier.businessUnit} readOnly={!canManage} />
 
       <Card>
         <CardHeader>

@@ -30,6 +30,11 @@ import { ROLES } from "../rbac/permissions";
  *  • A role, warehouse or active-state change reaches the user's open sessions within SESSION_REVALIDATE_MS (5 minutes).
  */
 
+/**
+ * Also the roles that may have "all business units" (group mode). Everyone else needs at least one unit, and every
+ * assigned warehouse must belong to one of them. A caller that does not say (older screens, the tests) gets the units
+ * of the assigned warehouses, and "all units" together with "all warehouses".
+ */
 export const ALL_WAREHOUSE_ROLES: readonly Role[] = ["SUPER_ADMIN", "FINANCE_AUDITOR"];
 const BCRYPT_COST = 12;
 
@@ -43,6 +48,10 @@ export const userSchema = z.object({
   locale: z.enum(["en", "tet", "pt", "id"]).default("en"),
   allWarehouses: z.boolean().default(false),
   warehouseIds: z.array(z.string().uuid()).max(100).default([]),
+  /** Left out: follows `allWarehouses`. */
+  allBusinessUnits: z.boolean().optional(),
+  /** Left out: the units of the assigned warehouses. */
+  businessUnitIds: z.array(z.string().uuid()).max(50).optional(),
   defaultWarehouseId: z.string().uuid().nullish().transform((v) => v ?? null),
 });
 /** Editing never touches the email (it is the account's identity). */
@@ -72,16 +81,40 @@ async function lockAdministration(tx: Prisma.TransactionClient): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('wms.users.admin'))`;
 }
 
-async function checkAssignments(tx: Prisma.TransactionClient, input: ParsedUserInput): Promise<void> {
+/** The business units a user gets, after the defaults (see ALL_WAREHOUSE_ROLES) are applied. */
+interface UnitAssignment {
+  allBusinessUnits: boolean;
+  businessUnitIds: string[];
+}
+
+async function checkAssignments(tx: Prisma.TransactionClient, input: ParsedUserInput): Promise<UnitAssignment> {
   if (input.allWarehouses && !ALL_WAREHOUSE_ROLES.includes(input.role)) throw new DomainError("userAllWarehousesRole");
   const ids = [...new Set(input.warehouseIds)];
   if (!input.allWarehouses && ids.length === 0) throw new DomainError("userNeedsWarehouse");
-  if (ids.length > 0) {
-    const found = await tx.warehouse.count({ where: { id: { in: ids } } });
-    if (found !== ids.length) throw new DomainError("userWarehouseUnknown");
-  }
+  const warehouses = ids.length > 0 ? await tx.warehouse.findMany({ where: { id: { in: ids } }, select: { id: true, businessUnitId: true } }) : [];
+  if (warehouses.length !== ids.length) throw new DomainError("userWarehouseUnknown");
   if (input.defaultWarehouseId && !input.allWarehouses && !ids.includes(input.defaultWarehouseId)) throw new DomainError("userDefaultWarehouse");
-  if (input.defaultWarehouseId && input.allWarehouses && (await tx.warehouse.count({ where: { id: input.defaultWarehouseId } })) !== 1) throw new DomainError("userWarehouseUnknown");
+  const defaultWarehouse = input.defaultWarehouseId ? await tx.warehouse.findUnique({ where: { id: input.defaultWarehouseId }, select: { businessUnitId: true } }) : null;
+  if (input.defaultWarehouseId && !defaultWarehouse) throw new DomainError("userWarehouseUnknown");
+
+  const allBusinessUnits = input.allBusinessUnits ?? input.allWarehouses;
+  if (allBusinessUnits && !ALL_WAREHOUSE_ROLES.includes(input.role)) throw new DomainError("userAllUnitsRole");
+  if (allBusinessUnits) return { allBusinessUnits: true, businessUnitIds: [] };
+
+  const unitIds = [...new Set(input.businessUnitIds ?? warehouses.map((w) => w.businessUnitId))];
+  if (unitIds.length === 0) throw new DomainError("userNeedsUnit");
+  if ((await tx.businessUnit.count({ where: { id: { in: unitIds } } })) !== unitIds.length) throw new DomainError("userUnitUnknown");
+  // A warehouse outside the user's units could never be opened by them: refuse it rather than store a dead grant.
+  if (warehouses.some((w) => !unitIds.includes(w.businessUnitId))) throw new DomainError("userWarehouseOutsideUnits");
+  if (defaultWarehouse && !unitIds.includes(defaultWarehouse.businessUnitId)) throw new DomainError("userWarehouseOutsideUnits");
+  return { allBusinessUnits: false, businessUnitIds: unitIds };
+}
+
+async function saveUnitAccess(tx: Prisma.TransactionClient, userId: string, units: UnitAssignment): Promise<void> {
+  await tx.userBusinessUnit.deleteMany({ where: { userId, businessUnitId: { notIn: units.businessUnitIds } } });
+  if (units.businessUnitIds.length > 0) {
+    await tx.userBusinessUnit.createMany({ data: units.businessUnitIds.map((businessUnitId) => ({ userId, businessUnitId })), skipDuplicates: true });
+  }
 }
 
 async function assertAnotherSuperAdmin(tx: Prisma.TransactionClient, excludingId: string): Promise<void> {
@@ -89,8 +122,13 @@ async function assertAnotherSuperAdmin(tx: Prisma.TransactionClient, excludingId
   if (others === 0) throw new DomainError("userLastAdmin");
 }
 
-const snapshot = (u: { email: string; name: string; role: Role; isActive: boolean; allWarehouses: boolean; employeeCode: string | null; defaultWarehouseId: string | null }, warehouseIds: string[]) => ({
+const snapshot = (
+  u: { email: string; name: string; role: Role; isActive: boolean; allWarehouses: boolean; allBusinessUnits: boolean; employeeCode: string | null; defaultWarehouseId: string | null },
+  warehouseIds: string[],
+  businessUnitIds: string[],
+) => ({
   email: u.email, name: u.name, role: u.role, isActive: u.isActive, allWarehouses: u.allWarehouses, employeeCode: u.employeeCode, defaultWarehouseId: u.defaultWarehouseId, warehouseIds: [...warehouseIds].sort(),
+  allBusinessUnits: u.allBusinessUnits, businessUnitIds: [...businessUnitIds].sort(),
 });
 
 export async function createUser(actor: Actor, raw: UserInput): Promise<{ id: string; temporaryPassword: string }> {
@@ -104,15 +142,16 @@ export async function createUser(actor: Actor, raw: UserInput): Promise<{ id: st
     await lockAdministration(tx);
     if (await tx.user.findUnique({ where: { email: input.email }, select: { id: true } })) throw new DomainError("userEmailTaken");
     if (input.employeeCode && (await tx.user.findUnique({ where: { employeeCode: input.employeeCode }, select: { id: true } }))) throw new DomainError("userCodeTaken");
-    await checkAssignments(tx, input);
+    const units = await checkAssignments(tx, input);
     const created = await tx.user.create({
       data: {
         email: input.email, name: input.name, role: input.role, employeeCode: input.employeeCode ?? null, phone: input.phone ?? null, locale: input.locale,
-        allWarehouses: input.allWarehouses, defaultWarehouseId: input.defaultWarehouseId, passwordHash, mustChangePassword: true, isActive: true,
+        allWarehouses: input.allWarehouses, allBusinessUnits: units.allBusinessUnits, defaultWarehouseId: input.defaultWarehouseId, passwordHash, mustChangePassword: true, isActive: true,
         warehouseAccess: { create: ids.map((warehouseId) => ({ warehouseId })) },
+        businessUnitAccess: { create: units.businessUnitIds.map((businessUnitId) => ({ businessUnitId })) },
       },
     });
-    await auditAs(tx, actor, { action: "user.create", entityType: "User", entityId: created.id, after: snapshot(created, ids) });
+    await auditAs(tx, actor, { action: "user.create", entityType: "User", entityId: created.id, after: snapshot(created, ids, units.businessUnitIds) });
     return created.id;
   });
   return { id, temporaryPassword };
@@ -125,22 +164,24 @@ export async function updateUser(actor: Actor, id: string, raw: UserUpdateInput)
 
   await getDb().$transaction(async (tx) => {
     await lockAdministration(tx);
-    const before = await tx.user.findUnique({ where: { id }, include: { warehouseAccess: { select: { warehouseId: true } } } });
+    const before = await tx.user.findUnique({ where: { id }, include: { warehouseAccess: { select: { warehouseId: true } }, businessUnitAccess: { select: { businessUnitId: true } } } });
     if (!before || before.email === INTEGRATION_USER_EMAIL) throw new DomainError("notFound");
     if (id === actor.id && input.role !== before.role) throw new DomainError("userSelf");
     if (before.role === "SUPER_ADMIN" && input.role !== "SUPER_ADMIN" && before.isActive) await assertAnotherSuperAdmin(tx, id);
     if (input.employeeCode && input.employeeCode !== before.employeeCode && (await tx.user.findUnique({ where: { employeeCode: input.employeeCode }, select: { id: true } }))) throw new DomainError("userCodeTaken");
-    await checkAssignments(tx, input);
+    const units = await checkAssignments(tx, input);
 
     const updated = await tx.user.update({
       where: { id },
-      data: { name: input.name, role: input.role, employeeCode: input.employeeCode ?? null, phone: input.phone ?? null, locale: input.locale, allWarehouses: input.allWarehouses, defaultWarehouseId: input.defaultWarehouseId },
+      data: { name: input.name, role: input.role, employeeCode: input.employeeCode ?? null, phone: input.phone ?? null, locale: input.locale, allWarehouses: input.allWarehouses, allBusinessUnits: units.allBusinessUnits, defaultWarehouseId: input.defaultWarehouseId },
     });
     await tx.userWarehouse.deleteMany({ where: { userId: id, warehouseId: { notIn: ids } } });
     if (ids.length > 0) await tx.userWarehouse.createMany({ data: ids.map((warehouseId) => ({ userId: id, warehouseId })), skipDuplicates: true });
+    await saveUnitAccess(tx, id, units);
     await auditAs(tx, actor, {
       action: "user.update", entityType: "User", entityId: id,
-      before: snapshot(before, before.warehouseAccess.map((a) => a.warehouseId)), after: snapshot(updated, ids),
+      before: snapshot(before, before.warehouseAccess.map((a) => a.warehouseId), before.businessUnitAccess.map((a) => a.businessUnitId)),
+      after: snapshot(updated, ids, units.businessUnitIds),
     });
   });
 }
@@ -242,6 +283,9 @@ export interface UserListRow {
   employeeCode: string | null;
   allWarehouses: boolean;
   warehouses: string[];
+  allBusinessUnits: boolean;
+  /** Codes of the assigned units. */
+  businessUnits: string[];
   lastLoginAt: Date | null;
   lockedUntil: Date | null;
   mustChangePassword: boolean;
@@ -262,22 +306,26 @@ export async function listUsers(actor: Actor, params: ListParams): Promise<{ row
     getDb().user.count({ where }),
     getDb().user.findMany({
       where, orderBy: [{ [sortKey]: params.dir }, { id: "asc" }], ...pageWindow(params),
-      select: { id: true, email: true, name: true, role: true, isActive: true, employeeCode: true, allWarehouses: true, lastLoginAt: true, lockedUntil: true, mustChangePassword: true, warehouseAccess: { select: { warehouse: { select: { code: true } } } } },
+      select: { id: true, email: true, name: true, role: true, isActive: true, employeeCode: true, allWarehouses: true, allBusinessUnits: true, lastLoginAt: true, lockedUntil: true, mustChangePassword: true, warehouseAccess: { select: { warehouse: { select: { code: true } } } }, businessUnitAccess: { select: { businessUnit: { select: { code: true } } } } },
     }),
   ]);
   return {
     total,
-    rows: rows.map(({ warehouseAccess, ...u }) => ({ ...u, warehouses: warehouseAccess.map((a) => a.warehouse.code).sort() })),
+    rows: rows.map(({ warehouseAccess, businessUnitAccess, ...u }) => ({
+      ...u,
+      warehouses: warehouseAccess.map((a) => a.warehouse.code).sort(),
+      businessUnits: businessUnitAccess.map((a) => a.businessUnit.code).sort(),
+    })),
   };
 }
 
 export async function getUserForEdit(actor: Actor, id: string) {
   requireCan(actor, "users.manage");
-  const user = await getDb().user.findUnique({ where: { id }, include: { warehouseAccess: { select: { warehouseId: true } } } });
+  const user = await getDb().user.findUnique({ where: { id }, include: { warehouseAccess: { select: { warehouseId: true } }, businessUnitAccess: { select: { businessUnitId: true } } } });
   if (!user || user.email === INTEGRATION_USER_EMAIL) return null;
-  const { passwordHash, warehouseAccess, ...rest } = user;
+  const { passwordHash, warehouseAccess, businessUnitAccess, ...rest } = user;
   void passwordHash; // never leaves this function
-  return { ...rest, warehouseIds: warehouseAccess.map((a) => a.warehouseId) };
+  return { ...rest, warehouseIds: warehouseAccess.map((a) => a.warehouseId), businessUnitIds: businessUnitAccess.map((a) => a.businessUnitId) };
 }
 
 export { normaliseEmail };

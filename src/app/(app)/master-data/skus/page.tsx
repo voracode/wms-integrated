@@ -23,6 +23,7 @@ import { SKU_STATUSES, TEMPERATURES, TRACKING } from "@/lib/master-data/schemas"
 import { requirePermission } from "@/lib/rbac/guards";
 import { can } from "@/lib/rbac/permissions";
 import { isUuid } from "@/lib/validation";
+import { categoryUnitWhere, unitWhere } from "@/lib/unit-context";
 import { getWarehouseScope } from "@/lib/warehouse-context";
 
 import { activateSkusAction, deactivateSkusAction } from "./actions";
@@ -53,6 +54,7 @@ export default async function SkusPage({ searchParams }: { searchParams: Promise
     getLocale(),
     getWarehouseScope(),
   ]);
+  const [units, categoryWhere] = await Promise.all([unitWhere(), categoryUnitWhere()]);
   const canManage = can(session.user.role, "masterdata.manage");
 
   const parsed = parseListParams(raw, CONFIG);
@@ -62,6 +64,7 @@ export default async function SkusPage({ searchParams }: { searchParams: Promise
   const tracking = oneOfValues(TRACKING, filters.tracking);
   const temperature = oneOfValues(TEMPERATURES, filters.temp);
   const where = {
+    ...units,
     ...(q ? { OR: [{ code: like }, { name: like }, { brand: like }, { externalId: like }, { barcodes: { some: { barcode: { contains: q } } } }] } : {}),
     ...(isUuid(filters.category) ? { categoryId: filters.category } : {}),
     ...(status ? { status } : {}),
@@ -71,7 +74,7 @@ export default async function SkusPage({ searchParams }: { searchParams: Promise
 
   const db = getDb();
   const [categories, total] = await Promise.all([
-    db.skuCategory.findMany({ orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }),
+    db.skuCategory.findMany({ where: categoryWhere, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }),
     db.sku.count({ where }),
   ]);
   const params = { ...parsed, page: clampPage(parsed.page, total, parsed.pageSize) };

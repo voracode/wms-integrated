@@ -17,6 +17,7 @@ import { getDb } from "@/lib/db";
 import { formatQuantity } from "@/lib/format";
 import { clampPage, pageWindow, parseListParams, type ListConfig, type RawSearchParams } from "@/lib/list-params";
 import { requirePermission } from "@/lib/rbac/guards";
+import { unitWhere } from "@/lib/unit-context";
 import { can } from "@/lib/rbac/permissions";
 
 import { CHANNEL_TYPES } from "./channel-types";
@@ -43,6 +44,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
   const like = { contains: q, mode: "insensitive" as const };
   const type = CHANNEL_TYPES.find((value) => value === filters.type);
   const where = {
+    ...(await unitWhere()),
     ...(q ? { OR: [{ code: like }, { name: like }] } : {}),
     ...(filters.status === "ACTIVE" ? { isActive: true } : filters.status === "INACTIVE" ? { isActive: false } : {}),
     ...(type ? { type } : {}),

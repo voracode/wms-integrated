@@ -13,6 +13,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { getDb } from "@/lib/db";
 import { formatQuantity } from "@/lib/format";
 import { requirePermission } from "@/lib/rbac/guards";
+import { requireVisibleUnit } from "@/lib/unit-context";
 
 import { assignUserAction, unassignUserAction, updateWarehouseAction } from "../actions";
 import { WarehouseForm } from "../warehouse-form";
@@ -28,11 +29,13 @@ async function load(idParam: string) {
   const warehouse = await db.warehouse.findUnique({
     where: { id: idParam },
     include: {
+      businessUnit: { select: { code: true, name: true } },
       userAccess: { include: { user: { select: { id: true, name: true, email: true, role: true, isActive: true } } }, orderBy: { user: { name: "asc" } } },
       _count: { select: { zones: true, bins: true } },
     },
   });
   if (!warehouse) notFound();
+  await requireVisibleUnit(warehouse.businessUnitId);
   return warehouse;
 }
 
@@ -85,7 +88,7 @@ export default async function WarehousePage({ params, searchParams }: Props) {
         ))}
       </dl>
 
-      <WarehouseForm action={updateWarehouseAction} warehouse={warehouse} />
+      <WarehouseForm action={updateWarehouseAction} warehouse={warehouse} unit={warehouse.businessUnit} />
 
       <Card>
         <CardHeader>

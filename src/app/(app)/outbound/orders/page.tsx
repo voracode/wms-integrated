@@ -23,6 +23,7 @@ import { clampPage, pageWindow, parseListParams, type ListConfig, type RawSearch
 import { requirePermission } from "@/lib/rbac/guards";
 import { can } from "@/lib/rbac/permissions";
 import { isUuid } from "@/lib/validation";
+import { unitWhere } from "@/lib/unit-context";
 import { getWarehouseScope } from "@/lib/warehouse-context";
 import { SalesOrderStatus, type OrderPriority, type Prisma } from "@/generated/prisma/client";
 
@@ -100,7 +101,7 @@ export default async function OrdersQueuePage({ searchParams }: { searchParams: 
     db.salesOrder.count({ where: { ...open, slaDueAt: slaDeadlineFilter("AT_RISK", now, atRiskMinutes) } }),
     db.salesOrder.count({ where: { ...inScope, status: { in: WAITING } } }),
     db.salesOrder.count({ where: { ...inScope, status: "PICKING" } }),
-    db.salesChannel.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.salesChannel.findMany({ where: await unitWhere(), orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
 
   const params = { ...parsed, page: clampPage(parsed.page, total, parsed.pageSize) };

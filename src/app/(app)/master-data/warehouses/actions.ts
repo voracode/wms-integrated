@@ -6,10 +6,12 @@ import { z } from "zod";
 
 import { audit, pick, selectedIds, snapshot } from "@/lib/actions/context";
 import { getDb } from "@/lib/db";
+import { DomainError } from "@/lib/domain";
 import { formError, formValues, parseForm, uniqueViolation, type FormState } from "@/lib/form-state";
 import { provisionStandardLayout } from "@/lib/master-data/warehouse-layout";
 import { warehouseSchema } from "@/lib/master-data/schemas";
 import { assertPermission } from "@/lib/rbac/guards";
+import { resolveTargetUnit, visibleUnitIds } from "@/lib/unit-context";
 import { isUuid } from "@/lib/validation";
 
 const LIST = "/master-data/warehouses";
@@ -39,10 +41,20 @@ export async function createWarehouseAction(_previous: FormState, formData: Form
   if (!parsed.ok) return parsed.state;
   const provision = values.provisionLayout === "on";
 
+  // A warehouse belongs to one unit (in the Vorakai building, a unit's own logical warehouse): the one chosen on
+  // the form (group mode) or the selected unit.
+  let businessUnitId: string;
+  try {
+    businessUnitId = await resolveTargetUnit(values.businessUnitId || null);
+  } catch (error) {
+    if (error instanceof DomainError) return formError(values, error.code, { businessUnitId: "invalidValue" });
+    throw error;
+  }
+
   let id: string;
   try {
     id = await getDb().$transaction(async (tx) => {
-      const created = await tx.warehouse.create({ data: parsed.data });
+      const created = await tx.warehouse.create({ data: { ...parsed.data, businessUnitId } });
       const bins = provision ? await provisionStandardLayout(tx, created) : 0;
       await audit(tx, session, {
         action: "warehouse.create",
@@ -72,7 +84,7 @@ export async function updateWarehouseAction(_previous: FormState, formData: Form
   if (!parsed.ok) return parsed.state;
 
   const db = getDb();
-  const existing = isUuid(id) ? await db.warehouse.findUnique({ where: { id } }) : null;
+  const existing = isUuid(id) ? await db.warehouse.findFirst({ where: { id, businessUnitId: { in: await visibleUnitIds() } } }) : null;
   if (!existing) return formError(values, "notFound");
 
   if (existing.isActive && !parsed.data.isActive) {
@@ -105,11 +117,12 @@ export async function updateWarehouseAction(_previous: FormState, formData: Form
 async function setActive(formData: FormData, active: boolean): Promise<never> {
   const session = await assertPermission("warehouses.manage");
   const db = getDb();
+  const units = await visibleUnitIds();
   let updated = 0;
   let skipped = 0;
 
   for (const id of selectedIds(formData)) {
-    const warehouse = await db.warehouse.findUnique({ where: { id }, select: { isActive: true } });
+    const warehouse = await db.warehouse.findFirst({ where: { id, businessUnitId: { in: units } }, select: { isActive: true } });
     if (!warehouse || warehouse.isActive === active) continue;
     if (!active && (await deactivationBlocker(db, id))) {
       skipped++;
@@ -153,7 +166,7 @@ export async function assignUserAction(formData: FormData): Promise<void> {
 
   const db = getDb();
   const [warehouse, user] = await Promise.all([
-    db.warehouse.findUnique({ where: { id: warehouseId }, select: { id: true } }),
+    db.warehouse.findFirst({ where: { id: warehouseId, businessUnitId: { in: await visibleUnitIds() } }, select: { id: true } }),
     db.user.findUnique({ where: { id: userId }, select: { id: true, email: true } }),
   ]);
   if (!warehouse || !user) redirect(LIST);
@@ -184,6 +197,7 @@ export async function unassignUserAction(formData: FormData): Promise<void> {
   const { warehouseId, userId } = parsed.data;
 
   const db = getDb();
+  if (!(await db.warehouse.findFirst({ where: { id: warehouseId, businessUnitId: { in: await visibleUnitIds() } }, select: { id: true } }))) redirect(LIST);
   await db.$transaction(async (tx) => {
     const removed = await tx.userWarehouse.deleteMany({ where: { userId, warehouseId } });
     if (removed.count > 0) {
