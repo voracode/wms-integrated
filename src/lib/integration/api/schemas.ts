@@ -102,3 +102,23 @@ export const journalAckBody = z
   .strict();
 
 export const requisitionAckBody = z.object({ externalRef: text(120) }).strict();
+
+/** PUT /api/v1/listings: the channel's listings, created or updated by SKU (all rows or none). */
+export const listingsBody = z
+  .object({
+    channel: code,
+    listings: z
+      .array(
+        z
+          .object({
+            externalSku: text(100),
+            sku: code,
+            externalListingId: optionalText(100),
+            active: z.boolean().optional(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(500),
+  })
+  .strict();

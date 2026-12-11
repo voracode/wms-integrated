@@ -185,6 +185,8 @@ enum ReferenceType {
   PICK_TASK
   SHIPMENT
   RMA
+  TRANSFER_CLAIM
+  INTER_UNIT_SETTLEMENT
   MANUAL
   SYSTEM
 }
@@ -402,11 +404,25 @@ enum JournalType {
   INVENTORY_ADJUSTMENT
   INTER_UNIT_SALE
   INTER_UNIT_PURCHASE
+  INTER_UNIT_RETURN
+  INTER_UNIT_CLAIM
+  INTER_UNIT_SETTLEMENT
 }
 
 enum TransferKind {
   INTERNAL
   INTER_UNIT
+}
+
+enum ClaimStatus {
+  OPEN
+  ACCEPTED
+  REJECTED
+}
+
+enum SettlementKind {
+  PAYMENT
+  NETTING
 }
 
 enum JournalStatus {
@@ -420,6 +436,7 @@ enum IntegrationSystem {
   ERP
   ACCOUNTING
   MARKETPLACE
+  ECOMMERCE
   TMS
 }
 
@@ -488,20 +505,24 @@ model BusinessUnit {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  brands           Brand[]
-  warehouses       Warehouse[]
-  skus             Sku[]
-  skuBarcodes      SkuBarcode[]
-  skuCategories    SkuCategory[]
-  suppliers        Supplier[]
-  salesChannels    SalesChannel[]
-  apiKeys          ApiKey[]
-  webhookEndpoints WebhookEndpoint[]
-  userAccess       UserBusinessUnit[]
-  syncStates       IntegrationSyncState[]
-  transfersOut     StockTransfer[]        @relation("TransferFromUnit")
-  transfersIn      StockTransfer[]        @relation("TransferToUnit")
-  journalEntries   JournalEntry[]
+  brands               Brand[]
+  warehouses           Warehouse[]
+  skus                 Sku[]
+  skuBarcodes          SkuBarcode[]
+  skuCategories        SkuCategory[]
+  suppliers            Supplier[]
+  salesChannels        SalesChannel[]
+  apiKeys              ApiKey[]
+  webhookEndpoints     WebhookEndpoint[]
+  userAccess           UserBusinessUnit[]
+  syncStates           IntegrationSyncState[]
+  transfersOut         StockTransfer[]         @relation("TransferFromUnit")
+  transfersIn          StockTransfer[]         @relation("TransferToUnit")
+  journalEntries       JournalEntry[]
+  counterpartyJournals JournalEntry[]          @relation("JournalCounterparty")
+  settlementsPaid      InterUnitSettlement[]   @relation("SettlementPayer")
+  settlementsReceived  InterUnitSettlement[]   @relation("SettlementPayee")
+  periodCloses         AccountingPeriodClose[]
 
   @@map("business_units")
 }
@@ -572,30 +593,34 @@ model User {
 
   warehouseAccess         UserWarehouse[]
   businessUnitAccess      UserBusinessUnit[]
-  ledgerEntries           StockLedger[]         @relation("LedgerPerformedBy")
-  purchaseOrdersCreated   PurchaseOrder[]       @relation("PoCreatedBy")
-  goodsReceiptsReceived   GoodsReceipt[]        @relation("GrnReceivedBy")
-  receiptLinesQc          GoodsReceiptLine[]    @relation("GrnLineQcBy")
-  putawayTasks            PutawayTask[]         @relation("PutawayAssignedTo")
-  transfersCreated        StockTransfer[]       @relation("TransferCreatedBy")
-  transfersApproved       StockTransfer[]       @relation("TransferApprovedBy")
-  countsCreated           StockCount[]          @relation("CountCreatedBy")
-  countsApproved          StockCount[]          @relation("CountApprovedBy")
-  countLinesCounted       StockCountLine[]      @relation("CountLineCountedBy")
-  requisitionsCreated     PurchaseRequisition[] @relation("PrCreatedBy")
-  requisitionsApproved    PurchaseRequisition[] @relation("PrApprovedBy")
-  wavesCreated            PickWave[]            @relation("WaveCreatedBy")
-  pickTasks               PickTask[]            @relation("PickAssignedTo")
-  packagesPacked          Package[]             @relation("PackagePackedBy")
-  manifestsCreated        DispatchManifest[]    @relation("ManifestCreatedBy")
-  manifestsHandedOver     DispatchManifest[]    @relation("ManifestHandedOverBy")
-  rmasCreated             Rma[]                 @relation("RmaCreatedBy")
-  rmasAuthorized          Rma[]                 @relation("RmaAuthorizedBy")
-  rmaLinesInspected       RmaLine[]             @relation("RmaLineInspectedBy")
-  apiKeysCreated          ApiKey[]              @relation("ApiKeyCreatedBy")
-  webhookEndpointsCreated WebhookEndpoint[]     @relation("EndpointCreatedBy")
-  deliveriesReplayed      WebhookDelivery[]     @relation("DeliveryReplayedBy")
-  settingsUpdated         SystemSetting[]       @relation("SettingUpdatedBy")
+  ledgerEntries           StockLedger[]           @relation("LedgerPerformedBy")
+  purchaseOrdersCreated   PurchaseOrder[]         @relation("PoCreatedBy")
+  goodsReceiptsReceived   GoodsReceipt[]          @relation("GrnReceivedBy")
+  receiptLinesQc          GoodsReceiptLine[]      @relation("GrnLineQcBy")
+  putawayTasks            PutawayTask[]           @relation("PutawayAssignedTo")
+  transfersCreated        StockTransfer[]         @relation("TransferCreatedBy")
+  transfersApproved       StockTransfer[]         @relation("TransferApprovedBy")
+  transferClaimsRaised    TransferClaim[]         @relation("ClaimRaisedBy")
+  transferClaimsDecided   TransferClaim[]         @relation("ClaimDecidedBy")
+  settlementsRecorded     InterUnitSettlement[]   @relation("SettlementCreatedBy")
+  periodsClosed           AccountingPeriodClose[] @relation("PeriodClosedBy")
+  countsCreated           StockCount[]            @relation("CountCreatedBy")
+  countsApproved          StockCount[]            @relation("CountApprovedBy")
+  countLinesCounted       StockCountLine[]        @relation("CountLineCountedBy")
+  requisitionsCreated     PurchaseRequisition[]   @relation("PrCreatedBy")
+  requisitionsApproved    PurchaseRequisition[]   @relation("PrApprovedBy")
+  wavesCreated            PickWave[]              @relation("WaveCreatedBy")
+  pickTasks               PickTask[]              @relation("PickAssignedTo")
+  packagesPacked          Package[]               @relation("PackagePackedBy")
+  manifestsCreated        DispatchManifest[]      @relation("ManifestCreatedBy")
+  manifestsHandedOver     DispatchManifest[]      @relation("ManifestHandedOverBy")
+  rmasCreated             Rma[]                   @relation("RmaCreatedBy")
+  rmasAuthorized          Rma[]                   @relation("RmaAuthorizedBy")
+  rmaLinesInspected       RmaLine[]               @relation("RmaLineInspectedBy")
+  apiKeysCreated          ApiKey[]                @relation("ApiKeyCreatedBy")
+  webhookEndpointsCreated WebhookEndpoint[]       @relation("EndpointCreatedBy")
+  deliveriesReplayed      WebhookDelivery[]       @relation("DeliveryReplayedBy")
+  settingsUpdated         SystemSetting[]         @relation("SettingUpdatedBy")
   auditLogs               AuditLog[]
   laborLogs               LaborLog[]
 
@@ -1509,6 +1534,8 @@ model StockTransfer {
   markupPercent       Decimal        @default(0) @db.Decimal(7, 3)
   /// Inter-unit: asked for by the receiving unit (with its own SKUs) rather than sent by the seller.
   requestedByReceiver Boolean        @default(false)
+  /// A return: goods sent back to the unit that sold them, priced at the original transfer price.
+  returnOfId          String?        @db.Uuid
   status              TransferStatus @default(DRAFT)
   requestedAt         DateTime?
   approvedAt          DateTime?
@@ -1531,40 +1558,53 @@ model StockTransfer {
   /// What the receiving unit asked for, in its own SKUs (requestedByReceiver); turned into lines when approved.
   requestLines StockTransferRequestLine[]
   goodsReceipt GoodsReceipt?
+  returnOf     StockTransfer?             @relation("TransferReturns", fields: [returnOfId], references: [id])
+  returns      StockTransfer[]            @relation("TransferReturns")
+  claims       TransferClaim[]
 
   @@index([fromWarehouseId, status])
+  @@index([returnOfId])
   @@index([toWarehouseId, status])
   @@index([kind, fromBusinessUnitId, toBusinessUnitId])
   @@map("stock_transfers")
 }
 
 model StockTransferLine {
-  id           String   @id @default(uuid(7)) @db.Uuid
-  transferId   String   @db.Uuid
-  lineNo       Int
-  skuId        String   @db.Uuid
-  batchId      String   @db.Uuid
-  fromBinId    String?  @db.Uuid
-  toBinId      String?  @db.Uuid
-  qtyRequested Decimal  @db.Decimal(14, 3)
-  qtyShipped   Decimal  @default(0) @db.Decimal(14, 3)
-  qtyReceived  Decimal  @default(0) @db.Decimal(14, 3)
+  id             String      @id @default(uuid(7)) @db.Uuid
+  transferId     String      @db.Uuid
+  lineNo         Int
+  skuId          String      @db.Uuid
+  batchId        String      @db.Uuid
+  fromBinId      String?     @db.Uuid
+  toBinId        String?     @db.Uuid
+  qtyRequested   Decimal     @db.Decimal(14, 3)
+  qtyShipped     Decimal     @default(0) @db.Decimal(14, 3)
+  qtyReceived    Decimal     @default(0) @db.Decimal(14, 3)
+  /// Shipped but never arrived: declared when the receiver closes the transfer short.
+  qtyMissing     Decimal     @default(0) @db.Decimal(14, 3)
+  /// Returns: the condition of the stock sent back (AVAILABLE, or DAMAGED / QUARANTINE stock found at QC).
+  stockStatus    StockStatus @default(AVAILABLE)
+  /// Returns: the line of the original transfer these goods came in on.
+  returnOfLineId String?     @db.Uuid
   /// Inter-unit only: the receiving unit's SKU (same code) and lot the goods enter as.
-  toSkuId      String?  @db.Uuid
-  toBatchId    String?  @db.Uuid
+  toSkuId        String?     @db.Uuid
+  toBatchId      String?     @db.Uuid
   /// Inter-unit only, set when shipped: the price per unit and the value of the shipped quantity at that price.
-  unitPrice    Decimal? @db.Decimal(18, 4)
-  lineValue    Decimal? @db.Decimal(18, 2)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  unitPrice      Decimal?    @db.Decimal(18, 4)
+  lineValue      Decimal?    @db.Decimal(18, 2)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
 
-  transfer StockTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
-  sku      Sku           @relation("TransferLineSku", fields: [skuId], references: [id])
-  batch    Batch         @relation("TransferLineBatch", fields: [batchId], references: [id])
-  toSku    Sku?          @relation("TransferLineToSku", fields: [toSkuId], references: [id])
-  toBatch  Batch?        @relation("TransferLineToBatch", fields: [toBatchId], references: [id])
-  fromBin  Bin?          @relation("TransferLineFromBin", fields: [fromBinId], references: [id], onDelete: SetNull)
-  toBin    Bin?          @relation("TransferLineToBin", fields: [toBinId], references: [id], onDelete: SetNull)
+  transfer     StockTransfer       @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  sku          Sku                 @relation("TransferLineSku", fields: [skuId], references: [id])
+  batch        Batch               @relation("TransferLineBatch", fields: [batchId], references: [id])
+  toSku        Sku?                @relation("TransferLineToSku", fields: [toSkuId], references: [id])
+  toBatch      Batch?              @relation("TransferLineToBatch", fields: [toBatchId], references: [id])
+  fromBin      Bin?                @relation("TransferLineFromBin", fields: [fromBinId], references: [id], onDelete: SetNull)
+  toBin        Bin?                @relation("TransferLineToBin", fields: [toBinId], references: [id], onDelete: SetNull)
+  returnOfLine StockTransferLine?  @relation("TransferLineReturns", fields: [returnOfLineId], references: [id])
+  returnLines  StockTransferLine[] @relation("TransferLineReturns")
+  claimLines   TransferClaimLine[]
 
   @@unique([transferId, lineNo])
   @@index([skuId])
@@ -2079,35 +2119,44 @@ model RmaLine {
 // ════════════════════════════════════════════════════════════════════════════
 
 model JournalEntry {
-  id                String        @id @default(uuid(7)) @db.Uuid
-  entryNumber       String        @unique
-  type              JournalType
-  status            JournalStatus @default(PENDING)
-  warehouseId       String        @db.Uuid
+  id                 String        @id @default(uuid(7)) @db.Uuid
+  entryNumber        String        @unique
+  type               JournalType
+  status             JournalStatus @default(PENDING)
+  /// The warehouse the entry arose in; null for entries that belong to a unit as a whole (inter-unit settlements).
+  warehouseId        String?       @db.Uuid
   /// The company whose books the entry belongs to: the warehouse's unit (trigger).
-  businessUnitId    String        @default(dbgenerated("wms_default_business_unit_id()")) @db.Uuid
-  entryDate         DateTime      @db.Date
-  referenceType     ReferenceType
-  referenceId       String?       @db.Uuid
-  referenceNo       String?
-  currency          String        @default("USD")
-  totalAmount       Decimal       @default(0) @db.Decimal(18, 2)
-  description       String?
+  businessUnitId     String        @default(dbgenerated("wms_default_business_unit_id()")) @db.Uuid
+  /// Inter-unit entries: the other unit of the group (the one owed or owing). Balances per pair are read from this.
+  counterpartyUnitId String?       @db.Uuid
+  /// Sales channel and order behind a COGS entry, so the accounting side can tell a sale from a shop replenishment.
+  channelCode        String?
+  orderNumber        String?
+  externalOrderId    String?
+  entryDate          DateTime      @db.Date
+  referenceType      ReferenceType
+  referenceId        String?       @db.Uuid
+  referenceNo        String?
+  currency           String        @default("USD")
+  totalAmount        Decimal       @default(0) @db.Decimal(18, 2)
+  description        String?
   /// OutboxEvent that carries this journal to the accounting system.
-  outboxEventId     String?       @db.Uuid
-  postedAt          DateTime?
-  externalJournalId String?
-  failureReason     String?
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
+  outboxEventId      String?       @db.Uuid
+  postedAt           DateTime?
+  externalJournalId  String?
+  failureReason      String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
 
-  warehouse    Warehouse     @relation(fields: [warehouseId], references: [id])
+  warehouse    Warehouse?    @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
   businessUnit BusinessUnit  @relation(fields: [businessUnitId], references: [id])
+  counterparty BusinessUnit? @relation("JournalCounterparty", fields: [counterpartyUnitId], references: [id])
   lines        JournalLine[]
 
   @@index([type, entryDate])
   @@index([warehouseId, entryDate])
   @@index([businessUnitId, entryDate])
+  @@index([businessUnitId, counterpartyUnitId])
   @@index([referenceType, referenceId])
   @@index([status])
   @@map("journal_entries")
@@ -2436,4 +2485,87 @@ model LaborLog {
   @@index([warehouseId, activity, startedAt])
   @@index([warehouseId, startedAt])
   @@map("labor_logs")
+}
+
+/// Goods of a transfer that were shipped but never arrived. The receiver raises it by closing the transfer short; for an
+/// inter-unit transfer the sender decides who bears the loss: ACCEPTED = the sender (it credits the receiver),
+/// REJECTED = the receiver (it pays for the goods and writes them off).
+model TransferClaim {
+  id            String      @id @default(uuid(7)) @db.Uuid
+  claimNumber   String      @unique
+  transferId    String      @db.Uuid
+  status        ClaimStatus @default(OPEN)
+  /// At the transfer price (inter-unit) or at cost (internal, settled at once).
+  value         Decimal     @db.Decimal(18, 2)
+  notes         String?
+  decisionNotes String?
+  raisedById    String?     @db.Uuid
+  decidedById   String?     @db.Uuid
+  raisedAt      DateTime    @default(now())
+  decidedAt     DateTime?
+
+  transfer  StockTransfer       @relation(fields: [transferId], references: [id])
+  raisedBy  User?               @relation("ClaimRaisedBy", fields: [raisedById], references: [id], onDelete: SetNull)
+  decidedBy User?               @relation("ClaimDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  lines     TransferClaimLine[]
+
+  @@index([transferId])
+  @@index([status])
+  @@map("transfer_claims")
+}
+
+model TransferClaimLine {
+  id             String  @id @default(uuid(7)) @db.Uuid
+  claimId        String  @db.Uuid
+  transferLineId String  @db.Uuid
+  qty            Decimal @db.Decimal(14, 3)
+  value          Decimal @db.Decimal(18, 2)
+
+  claim        TransferClaim     @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  transferLine StockTransferLine @relation(fields: [transferLineId], references: [id])
+
+  @@unique([claimId, transferLineId])
+  @@map("transfer_claim_lines")
+}
+
+/// Money between two units of the group. PAYMENT: the payer pays what it owes the payee (cash moves). NETTING: what the
+/// two units owe each other is set off up to `amount`, both ways (no cash moves).
+model InterUnitSettlement {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  settlementNumber String         @unique
+  kind             SettlementKind
+  payerUnitId      String         @db.Uuid
+  payeeUnitId      String         @db.Uuid
+  amount           Decimal        @db.Decimal(18, 2)
+  currency         String
+  settledOn        DateTime       @db.Date
+  reference        String?
+  notes            String?
+  createdById      String?        @db.Uuid
+  createdAt        DateTime       @default(now())
+
+  payer     BusinessUnit @relation("SettlementPayer", fields: [payerUnitId], references: [id])
+  payee     BusinessUnit @relation("SettlementPayee", fields: [payeeUnitId], references: [id])
+  createdBy User?        @relation("SettlementCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([payerUnitId, payeeUnitId])
+  @@map("inter_unit_settlements")
+}
+
+/// A month whose books are closed for one unit: no journal entry of that unit may be dated on or before periodEnd
+/// (database trigger). Keeps the closing stock value as it stood at the end of the month.
+model AccountingPeriodClose {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  businessUnitId String   @db.Uuid
+  periodEnd      DateTime @db.Date
+  stockValue     Decimal  @db.Decimal(18, 2)
+  notes          String?
+  closedById     String?  @db.Uuid
+  closedAt       DateTime @default(now())
+
+  businessUnit BusinessUnit @relation(fields: [businessUnitId], references: [id])
+  closedBy     User?        @relation("PeriodClosedBy", fields: [closedById], references: [id], onDelete: SetNull)
+
+  @@unique([businessUnitId, periodEnd])
+  @@map("accounting_period_closes")
 }

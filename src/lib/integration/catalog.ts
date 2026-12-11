@@ -50,6 +50,7 @@ export const SCOPE_CATALOG = {
   "shipments:read": "Read shipments and tracking",
   "shipments:write": "Record carrier booking details",
   "tracking:write": "Push tracking events",
+  "listings:write": "Map channel identifiers to SKUs (channel listings)",
 } as const;
 
 export type ApiScope = keyof typeof SCOPE_CATALOG;

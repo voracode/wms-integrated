@@ -3,6 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { ActionForm, FieldTextarea } from "@/components/forms/action-form";
 import { Notice } from "@/components/layout/notice";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,7 +17,7 @@ import { can } from "@/lib/rbac/permissions";
 import { requireVisibleUnit } from "@/lib/unit-context";
 import { isUuid } from "@/lib/validation";
 
-import { updateChannelAction } from "../actions";
+import { importListingsAction, updateChannelAction } from "../actions";
 import { ChannelForm } from "../channel-form";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -82,6 +83,19 @@ export default async function ChannelPage({ params, searchParams }: Props) {
 
       <ChannelForm action={updateChannelAction} channel={channel} unit={channel.businessUnit} readOnly={!canManage} />
 
+      {canManage && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t("importTitle")}</CardTitle>
+            <CardDescription>{t("importHint")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ActionForm action={importListingsAction} hidden={{ id: channel.id }} submitLabel={t("importSubmit")}>
+              <FieldTextarea name="listings" label={t("importField")} rows={6} className="font-mono text-xs" hint={t("importFormat")} />
+            </ActionForm>
+          </CardContent>
+        </Card>
+      )}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">{t("listingsTitle")}</CardTitle>

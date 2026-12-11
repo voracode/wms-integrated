@@ -79,17 +79,19 @@ export async function listReceipts(businessUnitId: string, page: Page) {
 
 export async function listJournals(businessUnitId: string, page: Page, status?: string) {
   const rows = await getDb().journalEntry.findMany({
-    where: { warehouse: { businessUnitId }, ...(status ? { status: status as never } : {}), ...keyset(page.cursor) },
+    where: { businessUnitId, ...(status ? { status: status as never } : {}), ...keyset(page.cursor) },
     orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
     take: page.limit + 1,
-    include: { warehouse: { select: { code: true } }, lines: { orderBy: { lineNo: "asc" } } },
+    include: { warehouse: { select: { code: true } }, counterparty: { select: { code: true } }, lines: { orderBy: { lineNo: "asc" } } },
   });
   const { items, nextCursor } = paged(rows, page.limit);
   return {
     nextCursor,
     items: items.map((j) => ({
-      entryNumber: j.entryNumber, type: j.type, status: j.status, warehouse: j.warehouse.code, entryDate: j.entryDate.toISOString().slice(0, 10), currency: j.currency,
+      entryNumber: j.entryNumber, type: j.type, status: j.status, warehouse: j.warehouse?.code ?? null, entryDate: j.entryDate.toISOString().slice(0, 10), currency: j.currency,
       total: j.totalAmount.toFixed(2), reference: j.referenceNo, description: j.description, externalJournalId: j.externalJournalId, failureReason: j.failureReason,
+      // Shop replenishments ship as orders too: the channel tells them apart from sales when the books are posted.
+      channel: j.channelCode, orderNumber: j.orderNumber, externalOrderId: j.externalOrderId, counterpartyUnit: j.counterparty?.code ?? null,
       lines: j.lines.map((l) => ({ account: l.accountCode, name: l.accountName, debit: l.debit.toFixed(2), credit: l.credit.toFixed(2) })),
     })),
   };

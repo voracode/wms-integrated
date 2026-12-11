@@ -56,6 +56,8 @@ export const PERMISSION_MATRIX = {
   "inventory.replenishment.view": [A, M, I, F],
   "inventory.replenishment.approve": [A, M],
   "valuation.view": [A, M, F],
+  /** Group finance: settle inter-unit balances, close and reopen a unit's months. */
+  "finance.manage": [A],
 
   "outbound.view": [A, M, I, O],
   "outbound.manage": [A, M],

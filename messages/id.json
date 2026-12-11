@@ -96,7 +96,8 @@
       "analytics": "Analitik",
       "integrations": "Integrasi",
       "masterData": "Data master",
-      "administration": "Administrasi"
+      "administration": "Administrasi",
+      "finance": "Keuangan"
     },
     "dashboard": "Dasbor",
     "purchaseOrders": "Pesanan pembelian",
@@ -132,7 +133,10 @@
     "users": "Pengguna & peran",
     "auditTrail": "Jejak audit",
     "settings": "Pengaturan",
-    "businessUnits": "Unit usaha"
+    "businessUnits": "Unit usaha",
+    "interUnitBalances": "Saldo antar unit",
+    "periodClose": "Tutup buku bulanan",
+    "unitReports": "Laporan unit"
   },
   "auth": {
     "signInTitle": "Masuk ke WMS",
@@ -245,7 +249,8 @@
     "IN_FLIGHT": "Sedang dikirim",
     "SUCCEEDED": "Berhasil",
     "RETRYING": "Mengulang",
-    "DEAD": "Antrean gagal"
+    "DEAD": "Antrean gagal",
+    "ACCEPTED": "Diterima"
   },
   "movement": {
     "RECEIPT": "Penerimaan barang",
@@ -330,8 +335,9 @@
   "system": {
     "ERP": "ERP",
     "ACCOUNTING": "Akuntansi",
-    "MARKETPLACE": "Marketplace / E-commerce",
-    "TMS": "TMS (Transportasi)"
+    "MARKETPLACE": "Marketplace",
+    "TMS": "TMS (Transportasi)",
+    "ECOMMERCE": "Toko online"
   },
   "sla": {
     "onTrack": "Sesuai jadwal",
@@ -618,7 +624,26 @@
     "skuCopyCategory": "Kategori {category} hanya milik unit ini. Beri SKU kategori tingkat grup dulu, atau buat SKU di unit lain secara manual.",
     "skuCopyExists": "{unit} sudah punya SKU {sku}. Tautkan keduanya saja.",
     "transferRequestSameUnit": "Minta ke gudang unit bisnis lain. Di dalam unit sendiri, buat transfer biasa.",
-    "transferRequestUnmapped": "Pilih SKU Anda untuk {sku}."
+    "transferRequestUnmapped": "Pilih SKU Anda untuk {sku}.",
+    "periodClosed": "Tanggal itu berada di bulan yang sudah ditutup untuk unit ini. Buka kembali bulannya atau pakai tanggal yang lebih baru.",
+    "settlementSameUnit": "Pilih dua unit yang berbeda.",
+    "settlementDateInvalid": "Tanggal tidak boleh di masa depan.",
+    "settlementCurrencyMismatch": "Kedua unit memakai mata uang pembukuan yang berbeda.",
+    "settlementExceedsBalance": "Melebihi saldo terbuka: maksimal {max}.",
+    "periodInvalid": "Pilih bulan.",
+    "periodNotEnded": "Bulan hanya bisa ditutup setelah berakhir.",
+    "periodAlreadyClosed": "Bulan itu sudah ditutup (tutup buku sampai {date}).",
+    "reasonRequired": "Isi alasannya.",
+    "transferNothingMissing": "Semua yang dikirim sudah diterima: tidak ada yang hilang.",
+    "returnNotAllowed": "Hanya barang yang diterima dari transfer antar unit yang bisa diretur.",
+    "returnExceedsReceived": "{sku}: maksimal {max} yang bisa diretur.",
+    "listingsEmpty": "Tempel minimal satu baris.",
+    "listingsTooMany": "Maksimal {n} baris per impor.",
+    "listingRowInvalid": "Baris {n} tidak lengkap atau tidak valid.",
+    "listingDuplicateRow": "Baris {n}: {sku} muncul lebih dari sekali.",
+    "listingSkuUnknown": "Baris {n}: tidak ada SKU {sku} di unit ini.",
+    "listingExternalTaken": "Baris {n}: {sku} sudah terhubung ke SKU lain.",
+    "exportTooLarge": "Lebih dari {n} baris: pilih periode yang lebih pendek atau gudang yang lebih sedikit."
   },
   "search": {
     "label": "Pencarian global",
@@ -784,7 +809,17 @@
     "skuLinked": "SKU ditautkan.",
     "skuUnlinked": "Tautan dihapus.",
     "transferRequestSent": "Permintaan dikirim ke unit lain. Unit itu memetakan SKU, menyetujui, lalu mengirim.",
-    "transferArrived": "Penerimaan barang dibuat: barang ada di dok, menunggu QC."
+    "transferArrived": "Penerimaan barang dibuat: barang ada di dok, menunggu QC.",
+    "transferClaimRaised": "Transfer ditutup. Klaim atas barang yang hilang dikirim ke unit pengirim.",
+    "transferClosedShort": "Transfer ditutup dan barang yang hilang dihapusbukukan.",
+    "claimAccepted": "Klaim diterima: barang yang hilang dikreditkan.",
+    "claimRejected": "Klaim ditolak: unit penerima menanggung kerugian.",
+    "returnCreated": "Transfer retur dibuat.",
+    "settlementPaid": "Pembayaran dicatat di buku kedua unit.",
+    "settlementNetted": "Saling hapus (netting) dicatat di buku kedua unit.",
+    "periodClosed": "Bulan ditutup.",
+    "periodReopened": "Bulan dibuka kembali.",
+    "listingsImported": "{count} listing diimpor, {skipped} tidak berubah."
   },
   "fields": {
     "code": "Kode",
@@ -1527,7 +1562,40 @@
       "mapHint": "Ketik kode SKU Anda",
       "viaGrnTitle": "Terima dengan kontrol kualitas",
       "viaGrnHint": "Catat barang di dok penerimaan sebagai penerimaan barang dari {unit}, lalu periksa di QC dan putaway seperti pembelian.",
-      "viaGrn": "Terima lewat penerimaan barang"
+      "viaGrn": "Terima lewat penerimaan barang",
+      "returnGoods": "Retur barang",
+      "returnOf": "Retur dari",
+      "returnOfHint": "Barang kembali dengan harga transfer asal.",
+      "returnsList": "Retur:",
+      "missingQty": "{qty} hilang",
+      "closeShortTitle": "Tutup dengan barang kurang",
+      "closeShortHint": "Semua yang belum diterima dinyatakan hilang dan dihapusbukukan sebesar biayanya.",
+      "closeShortHintUnits": "Semua yang belum diterima dinyatakan hilang, dan klaim dikirim ke {unit} untuk memutuskan siapa yang menanggung kerugian.",
+      "closeShort": "Tutup dengan kekurangan",
+      "closeShortNotes": "Apa yang terjadi",
+      "claimTitle": "Klaim {number}",
+      "claimOpenHint": "Menunggu {unit} menerima atau menolak klaim.",
+      "claimWrittenOff": "Barang yang hilang dihapusbukukan sebesar biayanya.",
+      "claimAcceptedHint": "{unit} menerima klaim dan menanggung kerugian.",
+      "claimRejectedHint": "Klaim ditolak: {unit} menanggung kerugian.",
+      "claimValue": "Nilai klaim",
+      "claimRaised": "Diajukan",
+      "claimDecided": "Diputuskan",
+      "claimLines": "Barang yang hilang",
+      "claimDecisionNotes": "Catatan keputusan",
+      "claimAccept": "Terima klaim",
+      "claimReject": "Tolak klaim",
+      "claimDecisionHint": "Terima: {sender} mengkreditkan barang yang hilang. Tolak: {receiver} membayarnya seolah sudah dikirim.",
+      "returnTitle": "Retur barang ke penjual",
+      "returnDescription": "Dari {number}, kembali ke {unit}",
+      "returnLinesTitle": "Yang dikembalikan",
+      "returnHint": "Isi jumlah per baris dan kondisinya. Transfer retur ke {unit} dibuat untuk disetujui dan dikirim.",
+      "returnNothing": "Tidak ada lagi barang di transfer ini yang bisa diretur.",
+      "returnSubmit": "Buat retur",
+      "returnable": "Maksimal {qty} dari {received} yang diterima",
+      "returnPrice": "harga {price}",
+      "returnQty": "Jumlah",
+      "returnCondition": "Kondisi"
     },
     "counts": {
       "title": "Cycle count",
@@ -2483,7 +2551,8 @@
       "stockRead": "Membaca stok yang dapat dijanjikan (ATP)",
       "shipmentsRead": "Membaca pengiriman dan pelacakan",
       "shipmentsWrite": "Mencatat detail pemesanan kurir",
-      "trackingWrite": "Mengirim peristiwa pelacakan"
+      "trackingWrite": "Mengirim peristiwa pelacakan",
+      "listingsWrite": "Menulis listing kanal"
     },
     "eventGroups": {
       "inbound": "Barang masuk",
@@ -2733,7 +2802,12 @@
     "listingsTitle": "Listing SKU",
     "listingsHint": "Hanya baca: SKU yang ditawarkan di kanal ini dan tingkat stok terakhir yang dikirim ke kanal.",
     "listingsLimited": "Menampilkan {shown} listing pertama dari {total}. Hanya baca.",
-    "noListings": "Belum ada SKU yang terdaftar di kanal ini."
+    "noListings": "Belum ada SKU yang terdaftar di kanal ini.",
+    "importTitle": "Impor listing",
+    "importHint": "Hubungkan kode produk toko dengan SKU Anda. Tempel baris dari spreadsheet: semua baris diimpor, atau tidak sama sekali jika ada yang salah.",
+    "importField": "Baris",
+    "importFormat": "SKU eksternal, kode SKU, id listing (opsional), aktif (opsional) — dipisah koma atau tab, maksimal 5.000 baris",
+    "importSubmit": "Impor"
   },
   "laborActivity": {
     "RECEIVING": "Penerimaan",
@@ -3183,6 +3257,10 @@
       "finance_gl_intercompany_sales": {
         "label": "Akun penjualan antar perusahaan",
         "help": "Dikredit di pembukuan penjual sebesar harga transfer."
+      },
+      "finance_gl_cash": {
+        "help": "Dikredit oleh unit pembayar dan didebit oleh unit penerima saat pembayaran antar unit dicatat.",
+        "label": "Akun kas di bank"
       }
     },
     "units": {
@@ -3415,6 +3493,118 @@
       "shipped": "Dikirim",
       "status": "Status",
       "value": "Nilai"
+    }
+  },
+  "finance": {
+    "reports": {
+      "title": "Laporan unit",
+      "description": "File Excel untuk {units} · {warehouses}. Gunakan pemilih di atas untuk mengubah isinya.",
+      "allUnits": "semua unit",
+      "allWarehouses": "semua gudang",
+      "from": "Dari",
+      "to": "Sampai",
+      "download": "Unduh .xlsx",
+      "footnote": "Setiap ekspor dicatat di jejak audit. Periode maksimal satu tahun.",
+      "types": {
+        "stock": {
+          "title": "Stok tersedia",
+          "hint": "Jumlah per gudang, SKU, bin, lot dan status, saat ini."
+        },
+        "movements": {
+          "title": "Pergerakan stok",
+          "hint": "Setiap pergerakan di buku stok dalam periode, dengan biaya dan nilai."
+        },
+        "valuation": {
+          "title": "Nilai persediaan",
+          "hint": "Jumlah, biaya rata-rata dan nilai per SKU dan gudang, saat ini."
+        },
+        "journals": {
+          "title": "Entri jurnal",
+          "hint": "Baris jurnal dalam periode, dengan unit lawan, kanal dan pesanan."
+        },
+        "interUnit": {
+          "title": "Saldo antar unit",
+          "hint": "Piutang dan utang setiap unit terhadap unit lain, saat ini."
+        }
+      }
+    },
+    "interUnit": {
+      "title": "Saldo antar unit",
+      "description": "Piutang dan utang antar unit dalam grup, dari akun antar perusahaan masing-masing.",
+      "settle": "Catat pelunasan",
+      "balancesTitle": "Saldo terbuka",
+      "noBalances": "Tidak ada saldo terbuka",
+      "noBalancesHint": "Saldo muncul ketika satu unit menjual barang ke unit lain.",
+      "statement": "Rekening koran",
+      "pay": "Bayar",
+      "owes": "berutang ke {unit}",
+      "isOwed": "{unit} berutang",
+      "settlementsTitle": "Pembayaran dan netting",
+      "noSettlements": "Belum ada yang dicatat.",
+      "kinds": {
+        "PAYMENT": "Pembayaran",
+        "NETTING": "Netting"
+      },
+      "columns": {
+        "unit": "Unit",
+        "counterparty": "Dengan",
+        "receivable": "Piutang",
+        "payable": "Utang",
+        "net": "Bersih",
+        "number": "Nomor",
+        "date": "Tanggal",
+        "kind": "Jenis",
+        "between": "Antara",
+        "amount": "Jumlah",
+        "reference": "Referensi",
+        "by": "Oleh",
+        "entry": "Entri",
+        "description": "Keterangan"
+      },
+      "statementTitle": "Rekening koran",
+      "statementDescription": "{unit} dengan {other}",
+      "from": "Dari",
+      "to": "Sampai",
+      "show": "Tampilkan",
+      "opening": "Saldo awal per {date}",
+      "closing": "Saldo akhir per {date}",
+      "noEntries": "Tidak ada entri dalam periode ini.",
+      "netHint": "Bersih = piutang − utang: positif berarti {other} berutang ke {unit}.",
+      "settleTitle": "Catat pelunasan",
+      "settleDescription": "Pembayaran melunasi utang satu unit ke unit lain; netting saling menghapus utang timbal balik. Buku kedua unit mendapat entri jurnal.",
+      "maxPayment": "Maksimal yang bisa dibayar {payer} ke {payee}",
+      "maxNetting": "Maksimal yang bisa di-netting",
+      "settleSubmit": "Catat",
+      "kind": "Jenis",
+      "kindHint": "Untuk netting, pembayar dan penerima boleh tertukar.",
+      "payer": "Unit pembayar",
+      "payee": "Unit penerima",
+      "amount": "Jumlah",
+      "settledOn": "Tanggal",
+      "reference": "Referensi",
+      "referenceHint": "Nomor transfer bank atau sejenisnya.",
+      "notes": "Catatan"
+    },
+    "periods": {
+      "title": "Tutup buku bulanan",
+      "description": "Setelah sebuah bulan ditutup, tidak ada entri jurnal unit yang boleh bertanggal di bulan itu. Nilai stok akhir bulan disimpan.",
+      "unitsTitle": "Unit",
+      "columns": {
+        "unit": "Unit",
+        "closedThrough": "Ditutup sampai",
+        "stockValue": "Nilai stok",
+        "closedBy": "Ditutup oleh",
+        "periodEnd": "Akhir bulan"
+      },
+      "neverClosed": "Belum pernah ditutup",
+      "reopen": "Buka kembali",
+      "reopenReason": "Alasan",
+      "closeTitle": "Tutup bulan",
+      "closeHint": "Menutup sebuah bulan juga mengunci semua bulan sebelumnya. Hanya penutupan terakhir yang bisa dibuka kembali.",
+      "closeSubmit": "Tutup bulan",
+      "month": "Bulan",
+      "notes": "Catatan",
+      "historyTitle": "Riwayat"
     }
   }
 }

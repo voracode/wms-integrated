@@ -5,6 +5,7 @@ import { getDb } from "../../db";
 import { auditAs, DomainError, type Actor } from "../../domain";
 import { createPurchaseOrder } from "../../inbound/purchase-orders";
 import { brandIdFor } from "../../master-data/brands";
+import { upsertListings, type ListingImportResult } from "../../master-data/listings";
 import { cancelOrder, createSalesOrderTx } from "../../outbound/orders";
 import { mayUseChannel, type ApiPrincipal } from "./auth";
 
@@ -442,7 +443,7 @@ export async function recordTracking(actor: Actor, principal: ApiPrincipal, awb:
 
 export async function acknowledgeJournal(actor: Actor, principal: ApiPrincipal, entryNumber: string, input: { status: "POSTED" | "FAILED"; externalJournalId?: string | null; failureReason?: string | null }): Promise<{ entryNumber: string; status: string }> {
   return getDb().$transaction(async (tx) => {
-    const found = await tx.journalEntry.findFirst({ where: { entryNumber, warehouse: { businessUnitId: principal.businessUnitId } }, select: { id: true } });
+    const found = await tx.journalEntry.findFirst({ where: { entryNumber, businessUnitId: principal.businessUnitId }, select: { id: true } });
     if (!found) throw new DomainError("notFound");
     await tx.$queryRaw`SELECT 1 FROM journal_entries WHERE id = ${found.id}::uuid FOR UPDATE`;
     const entry = await tx.journalEntry.findUniqueOrThrow({ where: { id: found.id } });
@@ -476,4 +477,18 @@ export async function acknowledgeRequisition(actor: Actor, principal: ApiPrincip
     await auditAs(tx, actor, { action: "requisition.api_ack", entityType: "PurchaseRequisition", entityId: pr.id, warehouseId: pr.warehouseId, after: { prNumber, externalRef } });
     return { prNumber, status: "SENT_TO_ERP" };
   });
+}
+
+// ── channel listings (a storefront maps its variants to the unit's SKUs) ───────
+
+export async function upsertListingsFromApi(
+  actor: Actor,
+  principal: ApiPrincipal,
+  body: { channel: string; listings: { externalSku: string; sku: string; externalListingId?: string | null; active?: boolean }[] },
+): Promise<{ channel: string } & ListingImportResult> {
+  if (!mayUseChannel(principal, body.channel)) throw new DomainError("forbidden");
+  const channel = await getDb().salesChannel.findFirst({ where: { code: body.channel, businessUnitId: principal.businessUnitId }, select: { id: true } });
+  if (!channel) throw new DomainError("notFound");
+  const rows = body.listings.map((l) => ({ externalSku: l.externalSku, skuCode: l.sku, externalListingId: l.externalListingId ?? null, active: l.active }));
+  return { channel: body.channel, ...(await upsertListings(actor, channel.id, rows, "API")) };
 }

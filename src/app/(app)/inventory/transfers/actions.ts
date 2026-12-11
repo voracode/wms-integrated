@@ -9,7 +9,8 @@ import { getDb } from "@/lib/db";
 import { formError, formValues, parseForm, type FormState } from "@/lib/form-state";
 import { MAX_PO_LINES } from "@/lib/inbound/po-limits";
 import {
-  approveTransfer, approveTransferRequest, cancelTransfer, createTransfer, createTransferRequest, receiveTransfer, receiveTransferIntoGrn, requestTransfer, shipTransfer,
+  approveTransfer, approveTransferRequest, cancelTransfer, closeTransferShort, createReturnTransfer, createTransfer, createTransferRequest, decideTransferClaim,
+  receiveTransfer, receiveTransferIntoGrn, requestTransfer, shipTransfer, type CreateReturnInput,
   type TransferReceiptInput,
 } from "@/lib/inventory/transfers";
 import { getSession, hasWarehouseAccess } from "@/lib/rbac/guards";
@@ -239,4 +240,77 @@ export async function searchSkusForTransferAction(text: string, fromWarehouseId:
     const available = sums?.qtyOnHand ? sums.qtyOnHand.sub(sums.qtyAllocated ?? 0).toString() : "0";
     return { ...s, available };
   });
+}
+
+
+// ── shortages, claims and returns ────────────────────────────────────────────
+
+/** The receiver declares the rest of a transfer missing and closes it (a claim for the sender between units). */
+export async function closeTransferShortAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const actor = await currentActor("inventory.transfer.manage");
+  const values = formValues(formData);
+  const id = values.id ?? "";
+  if (!isUuid(id)) return formError(values, "notFound");
+  const notes = (values.notes ?? "").trim().slice(0, 1000) || null;
+  let result: Awaited<ReturnType<typeof closeTransferShort>>;
+  try {
+    result = await closeTransferShort(actor, id, notes);
+  } catch (error) {
+    return domainFormState(values, error);
+  }
+  revalidatePath(LIST);
+  redirect(`${LIST}/${id}?notice=${result.status === "OPEN" ? "transferClaimRaised" : "transferClosedShort"}`);
+}
+
+/** The sender accepts (bears the loss) or rejects (the receiver bears it) a claim. Plain form: decision = accept | reject. */
+export async function decideClaimAction(formData: FormData): Promise<void> {
+  const actor = await currentActor("inventory.count.approve");
+  const id = String(formData.get("id") ?? "");
+  const claimId = String(formData.get("claimId") ?? "");
+  const decision = String(formData.get("decision") ?? "");
+  if (!isUuid(id) || !isUuid(claimId) || (decision !== "accept" && decision !== "reject")) redirect(LIST);
+  const notes = String(formData.get("notes") ?? "").trim().slice(0, 1000) || null;
+  try {
+    await decideTransferClaim(actor, claimId, decision === "accept", notes);
+  } catch (error) {
+    redirect(`${LIST}/${id}?${errorQuery(domainErrorCode(error))}`);
+  }
+  revalidatePath(LIST);
+  redirect(`${LIST}/${id}?notice=${decision === "accept" ? "claimAccepted" : "claimRejected"}`);
+}
+
+const CONDITIONS = ["AVAILABLE", "DAMAGED", "QUARANTINE"] as const;
+
+/** Return goods of an inter-unit transfer to the seller: qty_<lineId> and cond_<lineId> per line. */
+export async function createReturnTransferAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const actor = await currentActor("inventory.transfer.manage");
+  const values = formValues(formData);
+  const id = values.id ?? "";
+  if (!isUuid(id)) return formError(values, "notFound");
+
+  const lines: CreateReturnInput["lines"] = [];
+  const fieldErrors: Record<string, string> = {};
+  for (const [key, raw] of Object.entries(values)) {
+    if (!key.startsWith("qty_")) continue;
+    const lineId = key.slice(4);
+    const text = raw.trim().replace(",", ".");
+    if (!text) continue;
+    const condition = values[`cond_${lineId}`] ?? "AVAILABLE";
+    if (!isUuid(lineId) || !/^\d{1,10}(\.\d{1,3})?$/.test(text) || !(CONDITIONS as readonly string[]).includes(condition)) {
+      fieldErrors[key] = "invalidNumber";
+      continue;
+    }
+    if (Number(text) > 0) lines.push({ lineId, qty: Number(text), stockStatus: condition as (typeof CONDITIONS)[number] });
+  }
+  if (Object.keys(fieldErrors).length > 0) return { status: "error", fieldErrors, values };
+  if (lines.length === 0) return formError(values, "transferNeedsLines");
+
+  let created: { id: string };
+  try {
+    created = await createReturnTransfer(actor, id, { notes: (values.notes ?? "").trim().slice(0, 1000) || null, lines });
+  } catch (error) {
+    return domainFormState(values, error);
+  }
+  revalidatePath(LIST);
+  redirect(`${LIST}/${created.id}?notice=returnCreated`);
 }

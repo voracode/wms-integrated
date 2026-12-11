@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { Prisma, type RmaDisposition, type RmaReason } from "@/generated/prisma/client";
 
-import { createJournalEntry, getGlAccounts } from "../accounting";
+import { createJournalEntry, getGlAccounts, orderJournalRef } from "../accounting";
 import { todayInDili } from "../datetime";
 import { getDb, type Tx } from "../db";
 import { auditAs, DomainError, requireCan, requireWarehouse, type Actor } from "../domain";
@@ -272,7 +272,7 @@ export async function receiveRma(actor: Actor, rmaId: string, receipts: RmaRecei
       const gl = await getGlAccounts(tx);
       await createJournalEntry(tx, {
         type: "COGS", warehouseId: rma.warehouseId, warehouseCode: rma.warehouse.code, referenceType: "RMA", referenceId: rma.id, referenceNo: rma.rmaNumber,
-        description: `COGS reversal for ${rma.rmaNumber}`, at: now,
+        description: `COGS reversal for ${rma.rmaNumber}`, at: now, ...(rma.salesOrderId ? { order: await orderJournalRef(tx, rma.salesOrderId) } : {}),
         lines: [{ account: gl.inventory, debit: value, description: `Return ${rma.rmaNumber}` }, { account: gl.cogs, credit: value, description: `Return ${rma.rmaNumber}` }],
       });
     }

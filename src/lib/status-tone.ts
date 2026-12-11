@@ -23,7 +23,7 @@ const GROUPS: Record<Tone, readonly StatusKey[]> = {
   // Finished well.
   success: [
     "RECEIVED", "COMPLETED", "QC_PASSED", "APPROVED", "VERIFIED", "DELIVERED", "PACKED", "POSTED",
-    "SUCCEEDED", "PUBLISHED", "AVAILABLE", "ACTIVE", "IN_STOCK", "RESTOCK",
+    "SUCCEEDED", "PUBLISHED", "AVAILABLE", "ACTIVE", "IN_STOCK", "RESTOCK", "ACCEPTED",
   ],
   // Needs action or has failed.
   danger: [

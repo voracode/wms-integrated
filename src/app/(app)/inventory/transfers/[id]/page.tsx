@@ -4,18 +4,21 @@ import {
   Building2,
   Check,
   ClipboardCheck,
+  FileWarning,
   Inbox,
   PackageCheck,
+  PackageX,
   Printer,
   Send,
   Truck,
+  Undo2,
 } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ActionForm, Field } from "@/components/forms/action-form";
+import { ActionForm, Field, FieldTextarea } from "@/components/forms/action-form";
 import { Notice } from "@/components/layout/notice";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -46,6 +49,8 @@ import {
   approveTransferAction,
   approveTransferRequestAction,
   cancelTransferAction,
+  closeTransferShortAction,
+  decideClaimAction,
   receiveTransferAction,
   receiveTransferIntoGrnAction,
   requestTransferAction,
@@ -84,6 +89,16 @@ export default async function TransferPage({ params, searchParams }: Props) {
       createdBy: { select: { name: true } },
       approvedBy: { select: { name: true } },
       goodsReceipt: { select: { id: true, grnNumber: true, status: true } },
+      returnOf: { select: { id: true, transferNumber: true } },
+      returns: { orderBy: { createdAt: "asc" }, select: { id: true, transferNumber: true, status: true } },
+      claims: {
+        orderBy: { raisedAt: "asc" },
+        include: {
+          raisedBy: { select: { name: true } },
+          decidedBy: { select: { name: true } },
+          lines: { include: { transferLine: { select: { sku: { select: { code: true } } } } } },
+        },
+      },
       requestLines: {
         orderBy: { lineNo: "asc" },
         include: { sku: { select: { code: true, name: true } } },
@@ -156,6 +171,7 @@ export default async function TransferPage({ params, searchParams }: Props) {
   // Inter-unit goods may arrive like a purchase: a GRN with QC and putaway.
   const viaGrn =
     interUnit &&
+    !transfer.returnOfId &&
     status === "IN_TRANSIT" &&
     received === 0 &&
     atDestination &&
@@ -166,6 +182,19 @@ export default async function TransferPage({ params, searchParams }: Props) {
   const receiving =
     (status === "IN_TRANSIT" || status === "PARTIALLY_RECEIVED") &&
     atDestination;
+  // What has not come is declared missing by the receiver; between units the sender then decides the claim.
+  const canCloseShort = receiving && !transfer.goodsReceipt;
+  const missing = transfer.lines.reduce(
+    (s, l) => s + l.qtyMissing.toNumber(),
+    0,
+  );
+  // The receiving unit may send goods of an inter-unit purchase back to the seller.
+  const canReturn =
+    interUnit &&
+    !transfer.returnOfId &&
+    atDestination &&
+    (status === "RECEIVED" || status === "PARTIALLY_RECEIVED") &&
+    received > 0;
   const suggestions = new Map<string, string>();
   if (receiving) {
     const pending = transfer.lines.filter((l) =>
@@ -277,6 +306,14 @@ export default async function TransferPage({ params, searchParams }: Props) {
                 <Truck aria-hidden />,
                 "default",
               )}
+            {canReturn && (
+              <Button asChild variant="outline">
+                <Link href={`/inventory/transfers/${transfer.id}/return`}>
+                  <Undo2 aria-hidden />
+                  {t("returnGoods")}
+                </Link>
+              </Button>
+            )}
             {canCancel &&
               form(
                 cancelTransferAction,
@@ -308,7 +345,7 @@ export default async function TransferPage({ params, searchParams }: Props) {
           ],
           ...(interUnit
             ? [
-                [t("markup"), `${transfer.markupPercent.toString()}%`],
+                ...(transfer.returnOfId ? [] : [[t("markup"), `${transfer.markupPercent.toString()}%`]]),
                 [
                   t("transferValue"),
                   priced ? formatUSD(value) : t("pricedWhenShipped"),
@@ -328,6 +365,38 @@ export default async function TransferPage({ params, searchParams }: Props) {
           </div>
         )}
       </dl>
+
+      {transfer.returnOf && (
+        <p className="flex flex-wrap items-center gap-2 rounded-lg border bg-card px-4 py-3 text-sm">
+          <Undo2 className="size-4 text-brand-teal" aria-hidden />
+          {t("returnOf")}
+          <Link
+            href={`/inventory/transfers/${transfer.returnOf.id}`}
+            className="font-mono text-primary hover:underline"
+          >
+            {transfer.returnOf.transferNumber}
+          </Link>
+          <span className="text-muted-foreground">{t("returnOfHint")}</span>
+        </p>
+      )}
+
+      {transfer.returns.length > 0 && (
+        <p className="flex flex-wrap items-center gap-2 rounded-lg border bg-card px-4 py-3 text-sm">
+          <Undo2 className="size-4 text-brand-teal" aria-hidden />
+          {t("returnsList")}
+          {transfer.returns.map((r) => (
+            <span key={r.id} className="inline-flex items-center gap-1.5">
+              <Link
+                href={`/inventory/transfers/${r.id}`}
+                className="font-mono text-primary hover:underline"
+              >
+                {r.transferNumber}
+              </Link>
+              <StatusBadge status={r.status} />
+            </span>
+          ))}
+        </p>
+      )}
 
       {transfer.goodsReceipt && (
         <p className="flex items-center gap-2 rounded-lg border bg-card px-4 py-3 text-sm">
@@ -477,6 +546,12 @@ export default async function TransferPage({ params, searchParams }: Props) {
                     <span className="ml-2 text-muted-foreground">
                       {line.sku.name}
                     </span>
+                    {line.stockStatus !== "AVAILABLE" && (
+                      <StatusBadge
+                        status={line.stockStatus}
+                        className="ml-2"
+                      />
+                    )}
                   </TableCell>
                   <TableCell className="font-mono text-xs">
                     {line.batch.isDefault ? "—" : line.batch.batchNo}
@@ -492,6 +567,11 @@ export default async function TransferPage({ params, searchParams }: Props) {
                   </TableCell>
                   <TableCell className="tabular text-right">
                     {line.qtyReceived.isZero() ? "—" : fmt(line.qtyReceived)}
+                    {line.qtyMissing.gt(0) && (
+                      <span className="block text-xs text-destructive">
+                        {t("missingQty", { qty: fmt(line.qtyMissing) })}
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell className="font-mono text-xs">
                     {line.toBin?.code ?? "—"}
@@ -522,6 +602,11 @@ export default async function TransferPage({ params, searchParams }: Props) {
                 </TableCell>
                 <TableCell className="tabular text-right font-medium">
                   {received > 0 ? formatQuantity(received, locale) : "—"}
+                  {missing > 0 && (
+                    <span className="block text-xs text-destructive">
+                      {t("missingQty", { qty: formatQuantity(missing, locale) })}
+                    </span>
+                  )}
                 </TableCell>
                 <TableCell />
                 {priced && <TableCell />}
@@ -624,6 +709,128 @@ export default async function TransferPage({ params, searchParams }: Props) {
           </CardContent>
         </Card>
       )}
+
+      {canCloseShort && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <PackageX className="size-4 text-destructive" aria-hidden />
+              {t("closeShortTitle")}
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">
+              {interUnit
+                ? t("closeShortHintUnits", { unit: transfer.fromBusinessUnit.code })
+                : t("closeShortHint")}
+            </p>
+          </CardHeader>
+          <CardContent>
+            <ActionForm
+              action={closeTransferShortAction}
+              hidden={{ id: transfer.id }}
+              submitLabel={t("closeShort")}
+            >
+              <FieldTextarea name="notes" label={t("closeShortNotes")} rows={2} />
+            </ActionForm>
+          </CardContent>
+        </Card>
+      )}
+
+      {transfer.claims.map((claim) => {
+        const decide = claim.status === "OPEN" && atSource && canApprove;
+        return (
+          <Card key={claim.id}>
+            <CardHeader>
+              <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+                <FileWarning className="size-4 text-brand-teal" aria-hidden />
+                {t("claimTitle", { number: claim.claimNumber })}
+                <StatusBadge status={claim.status} />
+              </CardTitle>
+              <p className="text-sm text-muted-foreground">
+                {claim.status === "OPEN"
+                  ? t("claimOpenHint", { unit: transfer.fromBusinessUnit.code })
+                  : !interUnit
+                    ? t("claimWrittenOff")
+                    : claim.status === "ACCEPTED"
+                      ? t("claimAcceptedHint", { unit: transfer.fromBusinessUnit.code })
+                      : t("claimRejectedHint", { unit: transfer.toBusinessUnit.code })}
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-3">
+                <div>
+                  <dt className="text-xs text-muted-foreground">{t("claimValue")}</dt>
+                  <dd className="tabular mt-0.5 font-medium">{formatUSD(claim.value)}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">{t("claimRaised")}</dt>
+                  <dd className="mt-0.5">
+                    {formatDateTime(claim.raisedAt, locale)} · {claim.raisedBy?.name ?? "—"}
+                  </dd>
+                </div>
+                {claim.decidedAt && (
+                  <div>
+                    <dt className="text-xs text-muted-foreground">{t("claimDecided")}</dt>
+                    <dd className="mt-0.5">
+                      {formatDateTime(claim.decidedAt, locale)} · {claim.decidedBy?.name ?? "—"}
+                    </dd>
+                  </div>
+                )}
+                <div className="sm:col-span-3">
+                  <dt className="text-xs text-muted-foreground">{t("claimLines")}</dt>
+                  <dd className="mt-0.5">
+                    {claim.lines
+                      .map((l) => `${l.transferLine.sku.code} × ${fmt(l.qty)}`)
+                      .join(", ")}
+                  </dd>
+                </div>
+                {claim.notes && (
+                  <div className="sm:col-span-3">
+                    <dt className="text-xs text-muted-foreground">{t("notes")}</dt>
+                    <dd className="mt-0.5">{claim.notes}</dd>
+                  </div>
+                )}
+                {claim.decisionNotes && (
+                  <div className="sm:col-span-3">
+                    <dt className="text-xs text-muted-foreground">{t("claimDecisionNotes")}</dt>
+                    <dd className="mt-0.5">{claim.decisionNotes}</dd>
+                  </div>
+                )}
+              </dl>
+              {decide && (
+                <form action={decideClaimAction} className="space-y-3">
+                  <input type="hidden" name="id" value={transfer.id} />
+                  <input type="hidden" name="claimId" value={claim.id} />
+                  <label className="block space-y-1.5 text-sm">
+                    <span className="font-medium">{t("claimDecisionNotes")}</span>
+                    <textarea
+                      name="notes"
+                      rows={2}
+                      maxLength={1000}
+                      className="w-full rounded-md border bg-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="submit" name="decision" value="accept">
+                      <Check aria-hidden />
+                      {t("claimAccept")}
+                    </Button>
+                    <Button type="submit" name="decision" value="reject" variant="outline">
+                      <Ban aria-hidden />
+                      {t("claimReject")}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t("claimDecisionHint", {
+                      sender: transfer.fromBusinessUnit.code,
+                      receiver: transfer.toBusinessUnit.code,
+                    })}
+                  </p>
+                </form>
+              )}
+            </CardContent>
+          </Card>
+        );
+      })}
     </div>
   );
 }

@@ -19,7 +19,8 @@ export type NavIconName =
   | "transfers" | "counts" | "replenishment" | "valuation" | "orders" | "picking" | "packing"
   | "shipping" | "manifests" | "returns" | "analytics" | "labor" | "abc" | "integrations"
   | "keys" | "webhooks" | "deliveries" | "deadLetter" | "warehouses" | "bins" | "skus"
-  | "suppliers" | "couriers" | "channels" | "users" | "businessUnits" | "audit" | "settings";
+  | "suppliers" | "couriers" | "channels" | "users" | "businessUnits" | "audit" | "settings"
+  | "interUnit" | "periods" | "reports";
 
 export interface NavItem {
   href: string;
@@ -32,7 +33,7 @@ export interface NavItem {
 }
 
 export const NAV_GROUP_ORDER: NavGroupKey[] = [
-  "overview", "inbound", "inventory", "outbound", "returns", "analytics", "integrations", "masterData", "administration",
+  "overview", "inbound", "inventory", "outbound", "returns", "analytics", "finance", "integrations", "masterData", "administration",
 ];
 
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -61,6 +62,10 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/analytics", label: "analyticsOverview", icon: "analytics", group: "analytics", permission: "analytics.view", phase: 7 },
   { href: "/analytics/labor", label: "laborKpis", icon: "labor", group: "analytics", permission: "labor.view", phase: 7 },
   { href: "/analytics/abc", label: "abcAnalysis", icon: "abc", group: "analytics", permission: "analytics.view", phase: 7 },
+
+  { href: "/finance/inter-unit", label: "interUnitBalances", icon: "interUnit", group: "finance", permission: "valuation.view", phase: 9 },
+  { href: "/finance/periods", label: "periodClose", icon: "periods", group: "finance", permission: "valuation.view", phase: 9 },
+  { href: "/finance/reports", label: "unitReports", icon: "reports", group: "finance", permission: "analytics.view", phase: 9 },
 
   { href: "/integrations", label: "integrationHub", icon: "integrations", group: "integrations", permission: "integrations.monitor", phase: 6 },
   { href: "/integrations/deliveries", label: "deliveryMonitor", icon: "deliveries", group: "integrations", permission: "integrations.monitor", phase: 6 },

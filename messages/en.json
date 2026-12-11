@@ -96,7 +96,8 @@
       "analytics": "Analytics",
       "integrations": "Integrations",
       "masterData": "Master data",
-      "administration": "Administration"
+      "administration": "Administration",
+      "finance": "Finance"
     },
     "dashboard": "Dashboard",
     "purchaseOrders": "Purchase orders",
@@ -132,7 +133,10 @@
     "users": "Users & roles",
     "auditTrail": "Audit trail",
     "settings": "Settings",
-    "businessUnits": "Business units"
+    "businessUnits": "Business units",
+    "interUnitBalances": "Inter-unit balances",
+    "periodClose": "Month-end close",
+    "unitReports": "Unit reports"
   },
   "auth": {
     "signInTitle": "Sign in to WMS",
@@ -245,7 +249,8 @@
     "IN_FLIGHT": "In flight",
     "SUCCEEDED": "Succeeded",
     "RETRYING": "Retrying",
-    "DEAD": "Dead letter"
+    "DEAD": "Dead letter",
+    "ACCEPTED": "Accepted"
   },
   "movement": {
     "RECEIPT": "Goods receipt",
@@ -330,8 +335,9 @@
   "system": {
     "ERP": "ERP",
     "ACCOUNTING": "Accounting",
-    "MARKETPLACE": "Marketplace / E-commerce",
-    "TMS": "TMS (Transport)"
+    "MARKETPLACE": "Marketplace",
+    "TMS": "TMS (Transport)",
+    "ECOMMERCE": "Online store"
   },
   "sla": {
     "onTrack": "On track",
@@ -618,7 +624,26 @@
     "skuCopyCategory": "The category {category} belongs to this unit only. Give the SKU a group-wide category first, or create the SKU in the other unit by hand.",
     "skuCopyExists": "{unit} already has a SKU {sku}. Link the two instead.",
     "transferRequestSameUnit": "Ask a warehouse of another business unit. Within your own unit, create an ordinary transfer.",
-    "transferRequestUnmapped": "Choose your SKU for {sku}."
+    "transferRequestUnmapped": "Choose your SKU for {sku}.",
+    "periodClosed": "That date falls in a closed month of the unit. Reopen the month or use a later date.",
+    "settlementSameUnit": "Choose two different units.",
+    "settlementDateInvalid": "The date may not lie in the future.",
+    "settlementCurrencyMismatch": "The two units keep their books in different currencies.",
+    "settlementExceedsBalance": "More than the open balance: at most {max}.",
+    "periodInvalid": "Choose a month.",
+    "periodNotEnded": "A month can only be closed once it has ended.",
+    "periodAlreadyClosed": "That month is already closed (closed through {date}).",
+    "reasonRequired": "Give a reason.",
+    "transferNothingMissing": "Everything shipped has been received: nothing is missing.",
+    "returnNotAllowed": "Only goods received on an inter-unit transfer can be returned.",
+    "returnExceedsReceived": "{sku}: at most {max} can be returned.",
+    "listingsEmpty": "Paste at least one row.",
+    "listingsTooMany": "At most {n} rows per import.",
+    "listingRowInvalid": "Row {n} is incomplete or invalid.",
+    "listingDuplicateRow": "Row {n}: {sku} appears more than once.",
+    "listingSkuUnknown": "Row {n}: no SKU {sku} in this unit.",
+    "listingExternalTaken": "Row {n}: {sku} is already linked to another SKU.",
+    "exportTooLarge": "More than {n} rows: choose a shorter period or fewer warehouses."
   },
   "search": {
     "label": "Global search",
@@ -784,7 +809,17 @@
     "skuLinked": "SKUs linked.",
     "skuUnlinked": "Link removed.",
     "transferRequestSent": "Request sent to the other unit. It maps the SKUs, approves and ships.",
-    "transferArrived": "Goods receipt created: the goods are on the dock, waiting for QC."
+    "transferArrived": "Goods receipt created: the goods are on the dock, waiting for QC.",
+    "transferClaimRaised": "Transfer closed. A claim for the missing goods went to the sending unit.",
+    "transferClosedShort": "Transfer closed and the missing goods written off.",
+    "claimAccepted": "Claim accepted: the missing goods are credited.",
+    "claimRejected": "Claim rejected: the receiving unit bears the loss.",
+    "returnCreated": "Return transfer created.",
+    "settlementPaid": "Payment recorded in both units' books.",
+    "settlementNetted": "Netting recorded in both units' books.",
+    "periodClosed": "Month closed.",
+    "periodReopened": "Month reopened.",
+    "listingsImported": "{count} listings imported, {skipped} unchanged."
   },
   "fields": {
     "code": "Code",
@@ -1527,7 +1562,40 @@
       "mapHint": "Type your SKU code",
       "viaGrnTitle": "Receive with quality control",
       "viaGrnHint": "Book the goods onto the receiving dock as a goods receipt from {unit}, then check them in QC and put them away like a purchase.",
-      "viaGrn": "Receive through goods receipt"
+      "viaGrn": "Receive through goods receipt",
+      "returnGoods": "Return goods",
+      "returnOf": "Return of",
+      "returnOfHint": "Goods go back at the original transfer price.",
+      "returnsList": "Returns:",
+      "missingQty": "{qty} missing",
+      "closeShortTitle": "Close with goods missing",
+      "closeShortHint": "Everything not yet received is declared missing and written off at cost.",
+      "closeShortHintUnits": "Everything not yet received is declared missing, and a claim goes to {unit} to decide who bears the loss.",
+      "closeShort": "Close as short",
+      "closeShortNotes": "What happened",
+      "claimTitle": "Claim {number}",
+      "claimOpenHint": "Waiting for {unit} to accept or reject the claim.",
+      "claimWrittenOff": "The missing goods were written off at cost.",
+      "claimAcceptedHint": "{unit} accepted the claim and bears the loss.",
+      "claimRejectedHint": "The claim was rejected: {unit} bears the loss.",
+      "claimValue": "Claim value",
+      "claimRaised": "Raised",
+      "claimDecided": "Decided",
+      "claimLines": "Missing items",
+      "claimDecisionNotes": "Decision notes",
+      "claimAccept": "Accept claim",
+      "claimReject": "Reject claim",
+      "claimDecisionHint": "Accept: {sender} credits the missing goods. Reject: {receiver} pays for them as delivered.",
+      "returnTitle": "Return goods to the seller",
+      "returnDescription": "From {number}, back to {unit}",
+      "returnLinesTitle": "What goes back",
+      "returnHint": "Enter the quantity per line and its condition. A return transfer to {unit} is created for approval and shipping.",
+      "returnNothing": "Nothing on this transfer can be returned any more.",
+      "returnSubmit": "Create return",
+      "returnable": "Up to {qty} of {received} received",
+      "returnPrice": "price {price}",
+      "returnQty": "Quantity",
+      "returnCondition": "Condition"
     },
     "counts": {
       "title": "Cycle counts",
@@ -2483,7 +2551,8 @@
       "stockRead": "Read available-to-promise stock",
       "shipmentsRead": "Read shipments and tracking",
       "shipmentsWrite": "Record carrier booking details",
-      "trackingWrite": "Push tracking events"
+      "trackingWrite": "Push tracking events",
+      "listingsWrite": "Write channel listings"
     },
     "eventGroups": {
       "inbound": "Inbound",
@@ -2733,7 +2802,12 @@
     "listingsTitle": "SKU listings",
     "listingsHint": "Read only: the SKUs offered on this channel and the last stock level pushed to it.",
     "listingsLimited": "Showing the first {shown} of {total} listings. Read only.",
-    "noListings": "No SKUs are listed on this channel yet."
+    "noListings": "No SKUs are listed on this channel yet.",
+    "importTitle": "Import listings",
+    "importHint": "Link the store's product codes to your SKUs. Paste rows from a spreadsheet: all rows are imported, or none if one is wrong.",
+    "importField": "Rows",
+    "importFormat": "external SKU, SKU code, listing id (optional), active (optional) — comma or tab separated, at most 5,000 rows",
+    "importSubmit": "Import"
   },
   "laborActivity": {
     "RECEIVING": "Receiving",
@@ -3183,6 +3257,10 @@
       "finance_gl_intercompany_sales": {
         "label": "Intercompany sales account",
         "help": "Credited in the seller's books with the transfer price."
+      },
+      "finance_gl_cash": {
+        "help": "Credited by the paying unit and debited by the receiving unit when an inter-unit payment is recorded.",
+        "label": "Cash at bank account"
       }
     },
     "units": {
@@ -3415,6 +3493,118 @@
       "shipped": "Shipped",
       "status": "Status",
       "value": "Value"
+    }
+  },
+  "finance": {
+    "reports": {
+      "title": "Unit reports",
+      "description": "Excel workbooks for {units} · {warehouses}. Use the switcher at the top to change what goes in.",
+      "allUnits": "all units",
+      "allWarehouses": "all warehouses",
+      "from": "From",
+      "to": "To",
+      "download": "Download .xlsx",
+      "footnote": "Every export is recorded in the audit trail. Periods up to one year.",
+      "types": {
+        "stock": {
+          "title": "Stock on hand",
+          "hint": "Quantity by warehouse, SKU, bin, lot and status, as of now."
+        },
+        "movements": {
+          "title": "Stock movements",
+          "hint": "Every movement in the ledger within the period, with cost and value."
+        },
+        "valuation": {
+          "title": "Inventory value",
+          "hint": "Quantity, average cost and value per SKU and warehouse, as of now."
+        },
+        "journals": {
+          "title": "Journal entries",
+          "hint": "Journal lines in the period, with counterparty unit, channel and order."
+        },
+        "interUnit": {
+          "title": "Inter-unit balances",
+          "hint": "What each unit is owed by and owes the others, as of now."
+        }
+      }
+    },
+    "interUnit": {
+      "title": "Inter-unit balances",
+      "description": "Receivables and payables between the group's units, from their intercompany accounts.",
+      "settle": "Record settlement",
+      "balancesTitle": "Open balances",
+      "noBalances": "No open balances",
+      "noBalancesHint": "Balances appear when one unit sells goods to another.",
+      "statement": "Statement",
+      "pay": "Pay",
+      "owes": "owes {unit}",
+      "isOwed": "{unit} owes",
+      "settlementsTitle": "Payments and nettings",
+      "noSettlements": "None recorded yet.",
+      "kinds": {
+        "PAYMENT": "Payment",
+        "NETTING": "Netting"
+      },
+      "columns": {
+        "unit": "Unit",
+        "counterparty": "With",
+        "receivable": "Receivable",
+        "payable": "Payable",
+        "net": "Net",
+        "number": "Number",
+        "date": "Date",
+        "kind": "Kind",
+        "between": "Between",
+        "amount": "Amount",
+        "reference": "Reference",
+        "by": "By",
+        "entry": "Entry",
+        "description": "Description"
+      },
+      "statementTitle": "Account statement",
+      "statementDescription": "{unit} with {other}",
+      "from": "From",
+      "to": "To",
+      "show": "Show",
+      "opening": "Opening balance on {date}",
+      "closing": "Closing balance on {date}",
+      "noEntries": "No entries in this period.",
+      "netHint": "Net = receivable − payable: positive means {other} owes {unit}.",
+      "settleTitle": "Record settlement",
+      "settleDescription": "A payment clears what one unit owes another; a netting sets mutual debts off. Both units' books get a journal entry.",
+      "maxPayment": "Most {payer} can pay {payee}",
+      "maxNetting": "Most that can be netted",
+      "settleSubmit": "Record",
+      "kind": "Kind",
+      "kindHint": "For a netting, payer and payee may be either way round.",
+      "payer": "Paying unit",
+      "payee": "Receiving unit",
+      "amount": "Amount",
+      "settledOn": "Date",
+      "reference": "Reference",
+      "referenceHint": "Bank transfer number or similar.",
+      "notes": "Notes"
+    },
+    "periods": {
+      "title": "Month-end close",
+      "description": "Once a month is closed, no journal entry of the unit may be dated in it. The stock value at month end is kept.",
+      "unitsTitle": "Units",
+      "columns": {
+        "unit": "Unit",
+        "closedThrough": "Closed through",
+        "stockValue": "Stock value",
+        "closedBy": "Closed by",
+        "periodEnd": "Month end"
+      },
+      "neverClosed": "Never closed",
+      "reopen": "Reopen",
+      "reopenReason": "Reason",
+      "closeTitle": "Close a month",
+      "closeHint": "Closing a month also locks every month before it. Only the latest close can be reopened.",
+      "closeSubmit": "Close month",
+      "month": "Month",
+      "notes": "Notes",
+      "historyTitle": "History"
     }
   }
 }

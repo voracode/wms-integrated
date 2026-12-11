@@ -2,7 +2,7 @@ import {
   ArrowLeftRight, Barcode, Boxes, CalendarClock, ChartColumn, ClipboardCheck, ClipboardList, Coins, Factory,
   Forklift, History, KeyRound, Layers, LayoutDashboard, LayoutGrid, ListChecks, Network, Package, PackageCheck,
   RefreshCw, ScanLine, ScrollText, Send, Settings, ShoppingCart, Store, Truck, Undo2, UserCog, Users, Warehouse,
-  Webhook, Activity, ArchiveX, Building2, type LucideIcon,
+  Webhook, Activity, ArchiveX, Building2, Handshake, CalendarCheck, FileSpreadsheet, type LucideIcon,
 } from "lucide-react";
 
 import type { NavIconName } from "@/lib/navigation";
@@ -41,6 +41,9 @@ export const NAV_ICONS: Record<NavIconName, LucideIcon> = {
   channels: Store,
   users: UserCog,
   businessUnits: Building2,
+  interUnit: Handshake,
+  periods: CalendarCheck,
+  reports: FileSpreadsheet,
   audit: History,
   settings: Settings,
 };

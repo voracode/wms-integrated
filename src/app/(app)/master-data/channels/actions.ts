@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { currentActor, domainFormState } from "@/lib/actions/actor";
 import { audit, pick, snapshot } from "@/lib/actions/context";
+import { parseListingText, upsertListings } from "@/lib/master-data/listings";
 import { getDb } from "@/lib/db";
 import { DomainError } from "@/lib/domain";
 import { formError, formValues, parseForm, uniqueViolation, type FormState } from "@/lib/form-state";
@@ -86,4 +88,29 @@ export async function updateChannelAction(_previous: FormState, formData: FormDa
 
   revalidatePath(LIST);
   redirect(`${LIST}/${id}?notice=updated`);
+}
+
+
+/** Most characters of pasted listing text (about 5,000 rows). */
+const MAX_LISTING_TEXT = 900_000;
+
+/** Paste of "external SKU, our SKU code[, listing id[, active]]" rows: all imported, or none. */
+export async function importListingsAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const actor = await currentActor("masterdata.manage");
+  const values = formValues(formData);
+  const id = values.id ?? "";
+  if (!isUuid(id)) return formError(values, "notFound");
+  const text = values.listings ?? "";
+  if (text.length > MAX_LISTING_TEXT) return formError(values, "listingsTooMany", { listings: "tooLarge" }, { n: 5000 });
+  const channel = await getDb().salesChannel.findUnique({ where: { id }, select: { businessUnitId: true } });
+  if (!channel || !(await visibleUnitIds()).includes(channel.businessUnitId)) return formError(values, "notFound");
+
+  let result: Awaited<ReturnType<typeof upsertListings>>;
+  try {
+    result = await upsertListings(actor, id, parseListingText(text), "UI");
+  } catch (error) {
+    return domainFormState(values, error);
+  }
+  revalidatePath(`/master-data/channels/${id}`);
+  redirect(`/master-data/channels/${id}?notice=listingsImported&n=${result.created + result.updated}&skipped=${result.unchanged}`);
 }

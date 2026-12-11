@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { Prisma, type CostingMethod } from "@/generated/prisma/client";
 
-import { createJournalEntry, getGlAccounts } from "../accounting";
+import { createJournalEntry, getGlAccounts, orderJournalRef } from "../accounting";
 import { getDb, type Tx } from "../db";
 import { auditAs, DomainError, requireCan, requireWarehouse, type Actor } from "../domain";
 import { postMovement } from "../inventory/posting";
@@ -319,7 +319,7 @@ export async function handOverManifest(actor: Actor, input: HandOverInput): Prom
       if (cogsTotal.gt(0)) {
         await createJournalEntry(tx, {
           type: "COGS", warehouseId: manifest.warehouseId, warehouseCode: manifest.warehouse.code, referenceType: "SHIPMENT", referenceId: shipment.id, referenceNo: shipment.shipmentNumber,
-          description: `COGS for ${order.orderNumber}`, at: now,
+          description: `COGS for ${order.orderNumber}`, at: now, order: await orderJournalRef(tx, order.id),
           lines: [
             { account: gl.cogs, debit: cogsTotal, description: `Cost of ${order.orderNumber}` },
             { account: gl.inventory, credit: cogsTotal, description: `Stock out ${shipment.shipmentNumber}` },

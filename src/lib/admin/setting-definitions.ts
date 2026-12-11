@@ -34,6 +34,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
   { key: "finance.gl.intercompany_receivable", kind: "glAccount", group: "finance", fallback: { code: "1350", name: "Intercompany Receivable" } },
   { key: "finance.gl.intercompany_payable", kind: "glAccount", group: "finance", fallback: { code: "2150", name: "Intercompany Payable" } },
   { key: "finance.gl.intercompany_sales", kind: "glAccount", group: "finance", fallback: { code: "4100", name: "Intercompany Sales" } },
+  { key: "finance.gl.cash", kind: "glAccount", group: "finance", fallback: { code: "1000", name: "Cash at Bank" } },
 ];
 
 export const SETTING_KEYS = SETTING_DEFINITIONS.map((d) => d.key);

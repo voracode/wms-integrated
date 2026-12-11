@@ -96,7 +96,8 @@
       "analytics": "Análize",
       "integrations": "Integrasaun",
       "masterData": "Dadus prinsipál",
-      "administration": "Administrasaun"
+      "administration": "Administrasaun",
+      "finance": "Finansas"
     },
     "dashboard": "Painél",
     "purchaseOrders": "Orden sosa",
@@ -132,7 +133,10 @@
     "users": "Utilizadór no knaar",
     "auditTrail": "Rejistu auditoria",
     "settings": "Konfigurasaun",
-    "businessUnits": "Unidade negósiu"
+    "businessUnits": "Unidade negósiu",
+    "interUnitBalances": "Saldu entre unidade",
+    "periodClose": "Taka livru fulan nian",
+    "unitReports": "Relatóriu unidade"
   },
   "auth": {
     "signInTitle": "Tama ba WMS",
@@ -245,7 +249,8 @@
     "IN_FLIGHT": "Haruka hela",
     "SUCCEEDED": "Susesu",
     "RETRYING": "Koko fali",
-    "DEAD": "Fila falla"
+    "DEAD": "Fila falla",
+    "ACCEPTED": "Simu ona"
   },
   "movement": {
     "RECEIPT": "Simu sasán",
@@ -330,8 +335,9 @@
   "system": {
     "ERP": "ERP",
     "ACCOUNTING": "Kontabilidade",
-    "MARKETPLACE": "Marketplace / E-commerce",
-    "TMS": "TMS (Transporte)"
+    "MARKETPLACE": "Marketplace",
+    "TMS": "TMS (Transporte)",
+    "ECOMMERCE": "Loja online"
   },
   "sla": {
     "onTrack": "Tuir prazu",
@@ -618,7 +624,26 @@
     "skuCopyCategory": "Kategoria {category} pertense de'it ba unidade ne'e. Fó uluk kategoria grupu ba SKU, ka kria SKU iha unidade seluk ho liman.",
     "skuCopyExists": "{unit} iha ona SKU {sku}. Liga sira na'in-rua de'it.",
     "transferRequestSameUnit": "Husu ba armazén husi unidade negósiu seluk. Iha ita-nia unidade rasik, kria transferénsia normál.",
-    "transferRequestUnmapped": "Hili ita-nia SKU ba {sku}."
+    "transferRequestUnmapped": "Hili ita-nia SKU ba {sku}.",
+    "periodClosed": "Data ne'e iha fulan ida ne'ebé unidade taka ona. Loke fali fulan ka uza data ida ne'ebé tuir mai.",
+    "settlementSameUnit": "Hili unidade rua ne'ebé la hanesan.",
+    "settlementDateInvalid": "Data labele iha futuru.",
+    "settlementCurrencyMismatch": "Unidade rua ne'e uza moeda livru oioin.",
+    "settlementExceedsBalance": "Liu saldu nakloke: máximu {max}.",
+    "periodInvalid": "Hili fulan ida.",
+    "periodNotEnded": "Fulan bele taka de'it bainhira remata ona.",
+    "periodAlreadyClosed": "Fulan ne'e taka ona (taka to'o {date}).",
+    "reasonRequired": "Fó razaun.",
+    "transferNothingMissing": "Buat hotu ne'ebé haruka simu ona: laiha buat ida lakon.",
+    "returnNotAllowed": "Sasán ne'ebé simu husi transferénsia entre unidade de'it mak bele fila fali.",
+    "returnExceedsReceived": "{sku}: máximu {max} mak bele fila fali.",
+    "listingsEmpty": "Kola pelumenus liña ida.",
+    "listingsTooMany": "Máximu liña {n} kada importasaun.",
+    "listingRowInvalid": "Liña {n} la kompletu ka la válidu.",
+    "listingDuplicateRow": "Liña {n}: {sku} mosu liu dala ida.",
+    "listingSkuUnknown": "Liña {n}: laiha SKU {sku} iha unidade ne'e.",
+    "listingExternalTaken": "Liña {n}: {sku} liga ona ba SKU seluk.",
+    "exportTooLarge": "Liu liña {n}: hili períodu badak liu ka armazén menus."
   },
   "search": {
     "label": "Buka jerál",
@@ -784,7 +809,17 @@
     "skuLinked": "SKU liga ona.",
     "skuUnlinked": "Ligasaun hasai ona.",
     "transferRequestSent": "Pedidu haruka ona ba unidade seluk. Sira liga SKU, aprova no haruka.",
-    "transferArrived": "Simu sasán kria ona: sasán iha kais, hein kontrolu kualidade."
+    "transferArrived": "Simu sasán kria ona: sasán iha kais, hein kontrolu kualidade.",
+    "transferClaimRaised": "Transferénsia taka ona. Reklamasaun ba sasán lakon ba ona unidade haruka-na'in.",
+    "transferClosedShort": "Transferénsia taka ona no sasán lakon hasai husi livru.",
+    "claimAccepted": "Reklamasaun simu ona: sasán lakon kredita ona.",
+    "claimRejected": "Reklamasaun rejeita ona: unidade simu-na'in tahan lakon.",
+    "returnCreated": "Transferénsia fila fali kria ona.",
+    "settlementPaid": "Pagamentu rejista ona iha unidade rua nia livru.",
+    "settlementNetted": "Kompensasaun rejista ona iha unidade rua nia livru.",
+    "periodClosed": "Fulan taka ona.",
+    "periodReopened": "Fulan loke fali ona.",
+    "listingsImported": "Lista {count} importa ona, {skipped} la muda."
   },
   "fields": {
     "code": "Kódigu",
@@ -1527,7 +1562,40 @@
       "mapHint": "Hakerek ita-nia kódigu SKU",
       "viaGrnTitle": "Simu ho kontrolu kualidade",
       "viaGrnHint": "Rejista sasán iha kais simu hanesan simu sasán husi {unit}, depois verifika iha QC no rai hanesan sosa.",
-      "viaGrn": "Simu liu husi simu sasán"
+      "viaGrn": "Simu liu husi simu sasán",
+      "returnGoods": "Fila fali sasán",
+      "returnOf": "Fila fali husi",
+      "returnOfHint": "Sasán fila fali ho folin transferénsia orijinál.",
+      "returnsList": "Fila fali:",
+      "missingQty": "{qty} lakon",
+      "closeShortTitle": "Taka ho sasán lakon",
+      "closeShortHint": "Buat hotu ne'ebé seidauk simu deklara lakon no hasai husi livru ho ninia kustu.",
+      "closeShortHintUnits": "Buat hotu ne'ebé seidauk simu deklara lakon, no reklamasaun ba {unit} atu deside sé mak tahan lakon.",
+      "closeShort": "Taka ho falta",
+      "closeShortNotes": "Saida mak akontese",
+      "claimTitle": "Reklamasaun {number}",
+      "claimOpenHint": "Hein {unit} atu simu ka rejeita reklamasaun.",
+      "claimWrittenOff": "Sasán ne'ebé lakon hasai ona husi livru ho ninia kustu.",
+      "claimAcceptedHint": "{unit} simu reklamasaun no tahan lakon.",
+      "claimRejectedHint": "Reklamasaun rejeita ona: {unit} tahan lakon.",
+      "claimValue": "Valór reklamasaun",
+      "claimRaised": "Hato'o",
+      "claimDecided": "Deside",
+      "claimLines": "Sasán ne'ebé lakon",
+      "claimDecisionNotes": "Nota desizaun",
+      "claimAccept": "Simu reklamasaun",
+      "claimReject": "Rejeita reklamasaun",
+      "claimDecisionHint": "Simu: {sender} kredita sasán ne'ebé lakon. Rejeita: {receiver} selu hanesan entrega ona.",
+      "returnTitle": "Fila fali sasán ba fa'an-na'in",
+      "returnDescription": "Husi {number}, fila fali ba {unit}",
+      "returnLinesTitle": "Saida mak fila fali",
+      "returnHint": "Hatama kuantidade kada liña no ninia kondisaun. Transferénsia fila fali ba {unit} sei kria atu aprova no haruka.",
+      "returnNothing": "Laiha ona sasán iha transferénsia ne'e ne'ebé bele fila fali.",
+      "returnSubmit": "Kria fila fali",
+      "returnable": "To'o {qty} husi {received} ne'ebé simu",
+      "returnPrice": "folin {price}",
+      "returnQty": "Kuantidade",
+      "returnCondition": "Kondisaun"
     },
     "counts": {
       "title": "Kontajen siklu",
@@ -2483,7 +2551,8 @@
       "stockRead": "Lee estoke ne'ebé bele promete (ATP)",
       "shipmentsRead": "Lee haruka sasán no tuir dalan",
       "shipmentsWrite": "Rejista detallu rezerva kurrieru",
-      "trackingWrite": "Haruka eventu tuir dalan"
+      "trackingWrite": "Haruka eventu tuir dalan",
+      "listingsWrite": "Hakerek lista kanál nian"
     },
     "eventGroups": {
       "inbound": "Simu sasán",
@@ -2733,7 +2802,12 @@
     "listingsTitle": "Lista SKU",
     "listingsHint": "Lee de'it: SKU ne'ebé oferese iha kanál ne'e no nivel estoke ikus ne'ebé haruka ba nia.",
     "listingsLimited": "Hatudu lista {shown} dahuluk husi {total}. Lee de'it.",
-    "noListings": "Seidauk iha SKU lista iha kanál ne'e."
+    "noListings": "Seidauk iha SKU lista iha kanál ne'e.",
+    "importTitle": "Importa lista",
+    "importHint": "Liga kódigu produtu loja nian ho ita-nia SKU. Kola liña husi folla kálkulu: liña hotu importa, ka la importa buat ida se iha ida sala.",
+    "importField": "Liña",
+    "importFormat": "SKU esterna, kódigu SKU, id lista (opsionál), ativu (opsionál) — fahe ho vírgula ka tab, máximu liña 5.000",
+    "importSubmit": "Importa"
   },
   "laborActivity": {
     "RECEIVING": "Simu sasán",
@@ -3183,6 +3257,10 @@
       "finance_gl_intercompany_sales": {
         "label": "Konta fa'an intragrupu",
         "help": "Kredita iha livru ema fa'an nian ho folin transferénsia."
+      },
+      "finance_gl_cash": {
+        "help": "Kredita husi unidade ne'ebé selu no debita husi unidade ne'ebé simu bainhira rejista pagamentu entre unidade.",
+        "label": "Konta osan iha banku"
       }
     },
     "units": {
@@ -3415,6 +3493,118 @@
       "shipped": "Haruka ona",
       "status": "Estadu",
       "value": "Valór"
+    }
+  },
+  "finance": {
+    "reports": {
+      "title": "Relatóriu unidade",
+      "description": "Livru Excel ba {units} · {warehouses}. Uza seletór iha leten atu muda saida mak tama.",
+      "allUnits": "unidade hotu",
+      "allWarehouses": "armazén hotu",
+      "from": "Husi",
+      "to": "To'o",
+      "download": "Download .xlsx",
+      "footnote": "Esportasaun hotu rejista iha rejistu auditoria. Períodu to'o tinan ida.",
+      "types": {
+        "stock": {
+          "title": "Stoke iha",
+          "hint": "Kuantidade kada armazén, SKU, fatin, lote no estadu, agora."
+        },
+        "movements": {
+          "title": "Movimentu stoke",
+          "hint": "Movimentu hotu iha livru stoke durante períodu, ho kustu no valór."
+        },
+        "valuation": {
+          "title": "Valór inventáriu",
+          "hint": "Kuantidade, kustu médiu no valór kada SKU no armazén, agora."
+        },
+        "journals": {
+          "title": "Lansamentu jornál",
+          "hint": "Liña jornál iha períodu, ho unidade kontraparte, kanál no orden."
+        },
+        "interUnit": {
+          "title": "Saldu entre unidade",
+          "hint": "Saida mak kada unidade atu simu no tenke selu ba seluk, agora."
+        }
+      }
+    },
+    "interUnit": {
+      "title": "Saldu entre unidade",
+      "description": "Atu simu no atu selu entre unidade grupu nian, husi sira-nia konta intercompanhia.",
+      "settle": "Rejista selu",
+      "balancesTitle": "Saldu nakloke",
+      "noBalances": "Laiha saldu nakloke",
+      "noBalancesHint": "Saldu mosu bainhira unidade ida fa'an sasán ba seluk.",
+      "statement": "Estratu",
+      "pay": "Selu",
+      "owes": "tusan ba {unit}",
+      "isOwed": "{unit} tusan",
+      "settlementsTitle": "Pagamentu no kompensasaun",
+      "noSettlements": "Seidauk rejista buat ida.",
+      "kinds": {
+        "PAYMENT": "Pagamentu",
+        "NETTING": "Kompensasaun"
+      },
+      "columns": {
+        "unit": "Unidade",
+        "counterparty": "Ho",
+        "receivable": "Atu simu",
+        "payable": "Atu selu",
+        "net": "Líkidu",
+        "number": "Númeru",
+        "date": "Data",
+        "kind": "Tipu",
+        "between": "Entre",
+        "amount": "Montante",
+        "reference": "Referénsia",
+        "by": "Husi",
+        "entry": "Lansamentu",
+        "description": "Deskrisaun"
+      },
+      "statementTitle": "Estratu konta",
+      "statementDescription": "{unit} ho {other}",
+      "from": "Husi",
+      "to": "To'o",
+      "show": "Hatudu",
+      "opening": "Saldu inisiál iha {date}",
+      "closing": "Saldu finál iha {date}",
+      "noEntries": "Laiha lansamentu iha períodu ne'e.",
+      "netHint": "Líkidu = atu simu − atu selu: pozitivu katak {other} tusan ba {unit}.",
+      "settleTitle": "Rejista selu",
+      "settleDescription": "Pagamentu ida selu saida mak unidade ida tusan ba seluk; kompensasaun hamoos tusan ba malu. Unidade rua nia livru hetan lansamentu ida.",
+      "maxPayment": "Máximu ne'ebé {payer} bele selu ba {payee}",
+      "maxNetting": "Máximu ne'ebé bele kompensa",
+      "settleSubmit": "Rejista",
+      "kind": "Tipu",
+      "kindHint": "Ba kompensasaun, selu-na'in no simu-na'in bele troka.",
+      "payer": "Unidade ne'ebé selu",
+      "payee": "Unidade ne'ebé simu",
+      "amount": "Montante",
+      "settledOn": "Data",
+      "reference": "Referénsia",
+      "referenceHint": "Númeru transferénsia banku ka seluk.",
+      "notes": "Nota"
+    },
+    "periods": {
+      "title": "Taka livru fulan nian",
+      "description": "Bainhira fulan ida taka ona, lansamentu unidade nian labele iha data iha fulan ne'e. Valór stoke iha fulan nia rohan rai hela.",
+      "unitsTitle": "Unidade",
+      "columns": {
+        "unit": "Unidade",
+        "closedThrough": "Taka to'o",
+        "stockValue": "Valór stoke",
+        "closedBy": "Taka husi",
+        "periodEnd": "Rohan fulan"
+      },
+      "neverClosed": "Seidauk taka",
+      "reopen": "Loke fali",
+      "reopenReason": "Razaun",
+      "closeTitle": "Taka fulan ida",
+      "closeHint": "Taka fulan ida mós xave fulan hotu molok ne'e. Taka ikus de'it mak bele loke fali.",
+      "closeSubmit": "Taka fulan",
+      "month": "Fulan",
+      "notes": "Nota",
+      "historyTitle": "Istória"
     }
   }
 }

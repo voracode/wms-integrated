@@ -130,6 +130,7 @@ describe("enum coverage against prisma/schema.prisma", () => {
     CostingMethod: "costing",
     AllocationStrategy: "costing",
     TransferKind: "inventory.transfers.kinds",
+    SettlementKind: "finance.interUnit.kinds",
     // Lifecycle enums share one flat "status" namespace.
     ...Object.fromEntries(
       [
@@ -137,7 +138,7 @@ describe("enum coverage against prisma/schema.prisma", () => {
         "StockCountStatus", "CountLineStatus", "RequisitionStatus", "SalesOrderStatus", "PickWaveStatus",
         "PickTaskStatus", "PackageStatus", "ShipmentStatus", "ManifestStatus", "RmaStatus", "RmaDisposition",
         "StockStatus", "BatchStatus", "SerialStatus", "SkuStatus", "BinStatus", "AllocationStatus",
-        "JournalStatus", "OutboxStatus", "DeliveryStatus",
+        "JournalStatus", "OutboxStatus", "DeliveryStatus", "ClaimStatus",
       ].map((name) => [name, "status"]),
     ),
   };

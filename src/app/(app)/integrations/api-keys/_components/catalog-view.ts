@@ -27,12 +27,13 @@ const SCOPE_MESSAGE = {
   "shipments:read": "shipmentsRead",
   "shipments:write": "shipmentsWrite",
   "tracking:write": "trackingWrite",
+  "listings:write": "listingsWrite",
 } as const satisfies Record<ApiScope, string>;
 
 const SCOPE_GROUPS = [
   { group: "erp", scopes: ["skus:write", "purchase-orders:write", "requisitions:read", "requisitions:write", "receipts:read"] },
   { group: "accounting", scopes: ["journals:read", "journals:write", "valuation:read"] },
-  { group: "sales", scopes: ["orders:read", "orders:write", "stock:read"] },
+  { group: "sales", scopes: ["orders:read", "orders:write", "stock:read", "listings:write"] },
   { group: "shipping", scopes: ["shipments:read", "shipments:write", "tracking:write"] },
 ] as const satisfies readonly { group: "erp" | "accounting" | "sales" | "shipping"; scopes: readonly ApiScope[] }[];
 

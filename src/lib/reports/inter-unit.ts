@@ -47,7 +47,7 @@ export async function interUnitPairs(db: Pick<Tx, "$queryRaw">, unitIds: string[
                WHERE "type" = 'INTER_UNIT_PURCHASE' GROUP BY 1) j ON j."referenceId" = t."id"
     LEFT JOIN (SELECT "referenceId", -sum("valueChange") AS cost FROM "stock_ledger"
                WHERE "referenceType" = 'STOCK_TRANSFER' AND "movementType" = 'TRANSFER_OUT' GROUP BY 1) c ON c."referenceId" = t."id"
-    WHERE t."kind" = 'INTER_UNIT' AND t."shippedAt" IS NOT NULL
+    WHERE t."kind" = 'INTER_UNIT' AND t."returnOfId" IS NULL AND t."shippedAt" IS NOT NULL
       AND t."shippedAt" >= ${from} AND t."shippedAt" < ${to}
       AND (t."fromBusinessUnitId" = ANY(${unitIds}::uuid[]) OR t."toBusinessUnitId" = ANY(${unitIds}::uuid[]))
     GROUP BY 1, 2

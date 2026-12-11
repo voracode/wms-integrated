@@ -96,7 +96,8 @@
       "analytics": "Análise",
       "integrations": "Integrações",
       "masterData": "Dados mestre",
-      "administration": "Administração"
+      "administration": "Administração",
+      "finance": "Finanças"
     },
     "dashboard": "Painel",
     "purchaseOrders": "Ordens de compra",
@@ -132,7 +133,10 @@
     "users": "Utilizadores e perfis",
     "auditTrail": "Registo de auditoria",
     "settings": "Definições",
-    "businessUnits": "Unidades de negócio"
+    "businessUnits": "Unidades de negócio",
+    "interUnitBalances": "Saldos entre unidades",
+    "periodClose": "Fecho mensal",
+    "unitReports": "Relatórios da unidade"
   },
   "auth": {
     "signInTitle": "Iniciar sessão no WMS",
@@ -245,7 +249,8 @@
     "IN_FLIGHT": "Em envio",
     "SUCCEEDED": "Com sucesso",
     "RETRYING": "A repetir",
-    "DEAD": "Fila de falhas"
+    "DEAD": "Fila de falhas",
+    "ACCEPTED": "Aceite"
   },
   "movement": {
     "RECEIPT": "Receção de mercadoria",
@@ -330,8 +335,9 @@
   "system": {
     "ERP": "ERP",
     "ACCOUNTING": "Contabilidade",
-    "MARKETPLACE": "Marketplace / Comércio eletrónico",
-    "TMS": "TMS (Transporte)"
+    "MARKETPLACE": "Marketplace",
+    "TMS": "TMS (Transporte)",
+    "ECOMMERCE": "Loja online"
   },
   "sla": {
     "onTrack": "Dentro do prazo",
@@ -618,7 +624,26 @@
     "skuCopyCategory": "A categoria {category} pertence só a esta unidade. Dê primeiro ao SKU uma categoria do grupo, ou crie o SKU na outra unidade manualmente.",
     "skuCopyExists": "{unit} já tem um SKU {sku}. Ligue os dois em vez disso.",
     "transferRequestSameUnit": "Peça a um armazém de outra unidade de negócio. Dentro da sua unidade, crie uma transferência normal.",
-    "transferRequestUnmapped": "Escolha o seu SKU para {sku}."
+    "transferRequestUnmapped": "Escolha o seu SKU para {sku}.",
+    "periodClosed": "Essa data está num mês fechado da unidade. Reabra o mês ou use uma data posterior.",
+    "settlementSameUnit": "Escolha duas unidades diferentes.",
+    "settlementDateInvalid": "A data não pode estar no futuro.",
+    "settlementCurrencyMismatch": "As duas unidades têm a contabilidade em moedas diferentes.",
+    "settlementExceedsBalance": "Mais do que o saldo em aberto: no máximo {max}.",
+    "periodInvalid": "Escolha um mês.",
+    "periodNotEnded": "Um mês só pode ser fechado depois de terminar.",
+    "periodAlreadyClosed": "Esse mês já está fechado (fechado até {date}).",
+    "reasonRequired": "Indique um motivo.",
+    "transferNothingMissing": "Tudo o que foi expedido foi recebido: nada está em falta.",
+    "returnNotAllowed": "Só pode ser devolvida mercadoria recebida numa transferência entre unidades.",
+    "returnExceedsReceived": "{sku}: podem ser devolvidos no máximo {max}.",
+    "listingsEmpty": "Cole pelo menos uma linha.",
+    "listingsTooMany": "No máximo {n} linhas por importação.",
+    "listingRowInvalid": "A linha {n} está incompleta ou inválida.",
+    "listingDuplicateRow": "Linha {n}: {sku} aparece mais de uma vez.",
+    "listingSkuUnknown": "Linha {n}: não existe o SKU {sku} nesta unidade.",
+    "listingExternalTaken": "Linha {n}: {sku} já está ligado a outro SKU.",
+    "exportTooLarge": "Mais de {n} linhas: escolha um período mais curto ou menos armazéns."
   },
   "search": {
     "label": "Pesquisa global",
@@ -784,7 +809,17 @@
     "skuLinked": "SKUs ligados.",
     "skuUnlinked": "Ligação removida.",
     "transferRequestSent": "Pedido enviado à outra unidade. Ela associa os SKUs, aprova e envia.",
-    "transferArrived": "Receção criada: a mercadoria está no cais, à espera do controlo de qualidade."
+    "transferArrived": "Receção criada: a mercadoria está no cais, à espera do controlo de qualidade.",
+    "transferClaimRaised": "Transferência fechada. Uma reclamação pela mercadoria em falta seguiu para a unidade de origem.",
+    "transferClosedShort": "Transferência fechada e mercadoria em falta abatida.",
+    "claimAccepted": "Reclamação aceite: a mercadoria em falta foi creditada.",
+    "claimRejected": "Reclamação rejeitada: a unidade de destino suporta a perda.",
+    "returnCreated": "Transferência de devolução criada.",
+    "settlementPaid": "Pagamento registado nos livros das duas unidades.",
+    "settlementNetted": "Compensação registada nos livros das duas unidades.",
+    "periodClosed": "Mês fechado.",
+    "periodReopened": "Mês reaberto.",
+    "listingsImported": "{count} anúncios importados, {skipped} sem alteração."
   },
   "fields": {
     "code": "Código",
@@ -1527,7 +1562,40 @@
       "mapHint": "Escreva o código do seu SKU",
       "viaGrnTitle": "Receber com controlo de qualidade",
       "viaGrnHint": "Registe a mercadoria no cais de receção como receção de {unit}, depois verifique-a no controlo de qualidade e arrume-a como numa compra.",
-      "viaGrn": "Receber por receção de mercadoria"
+      "viaGrn": "Receber por receção de mercadoria",
+      "returnGoods": "Devolver mercadoria",
+      "returnOf": "Devolução de",
+      "returnOfHint": "A mercadoria volta ao preço da transferência original.",
+      "returnsList": "Devoluções:",
+      "missingQty": "{qty} em falta",
+      "closeShortTitle": "Fechar com mercadoria em falta",
+      "closeShortHint": "Tudo o que ainda não foi recebido é declarado em falta e abatido ao custo.",
+      "closeShortHintUnits": "Tudo o que ainda não foi recebido é declarado em falta, e uma reclamação segue para {unit} decidir quem suporta a perda.",
+      "closeShort": "Fechar com falta",
+      "closeShortNotes": "O que aconteceu",
+      "claimTitle": "Reclamação {number}",
+      "claimOpenHint": "À espera que {unit} aceite ou rejeite a reclamação.",
+      "claimWrittenOff": "A mercadoria em falta foi abatida ao custo.",
+      "claimAcceptedHint": "{unit} aceitou a reclamação e suporta a perda.",
+      "claimRejectedHint": "A reclamação foi rejeitada: {unit} suporta a perda.",
+      "claimValue": "Valor da reclamação",
+      "claimRaised": "Apresentada",
+      "claimDecided": "Decidida",
+      "claimLines": "Artigos em falta",
+      "claimDecisionNotes": "Notas da decisão",
+      "claimAccept": "Aceitar reclamação",
+      "claimReject": "Rejeitar reclamação",
+      "claimDecisionHint": "Aceitar: {sender} credita a mercadoria em falta. Rejeitar: {receiver} paga-a como entregue.",
+      "returnTitle": "Devolver mercadoria ao vendedor",
+      "returnDescription": "De {number}, de volta para {unit}",
+      "returnLinesTitle": "O que volta",
+      "returnHint": "Indique a quantidade por linha e o seu estado. É criada uma transferência de devolução para {unit}, a aprovar e expedir.",
+      "returnNothing": "Já nada nesta transferência pode ser devolvido.",
+      "returnSubmit": "Criar devolução",
+      "returnable": "Até {qty} de {received} recebidos",
+      "returnPrice": "preço {price}",
+      "returnQty": "Quantidade",
+      "returnCondition": "Estado"
     },
     "counts": {
       "title": "Contagens cíclicas",
@@ -2483,7 +2551,8 @@
       "stockRead": "Ler stock disponível para prometer (ATP)",
       "shipmentsRead": "Ler expedições e rastreio",
       "shipmentsWrite": "Registar os dados da reserva da transportadora",
-      "trackingWrite": "Enviar eventos de rastreio"
+      "trackingWrite": "Enviar eventos de rastreio",
+      "listingsWrite": "Escrever anúncios do canal"
     },
     "eventGroups": {
       "inbound": "Entradas",
@@ -2733,7 +2802,12 @@
     "listingsTitle": "Listagens de SKU",
     "listingsHint": "Só de leitura: os SKU oferecidos neste canal e o último nível de stock enviado para ele.",
     "listingsLimited": "A mostrar as primeiras {shown} de {total} listagens. Só de leitura.",
-    "noListings": "Ainda não há SKU listados neste canal."
+    "noListings": "Ainda não há SKU listados neste canal.",
+    "importTitle": "Importar anúncios",
+    "importHint": "Ligue os códigos de produto da loja aos seus SKUs. Cole linhas de uma folha de cálculo: todas são importadas, ou nenhuma se uma estiver errada.",
+    "importField": "Linhas",
+    "importFormat": "SKU externo, código SKU, id do anúncio (opcional), ativo (opcional) — separados por vírgula ou tabulação, no máximo 5.000 linhas",
+    "importSubmit": "Importar"
   },
   "laborActivity": {
     "RECEIVING": "Receção",
@@ -3183,6 +3257,10 @@
       "finance_gl_intercompany_sales": {
         "label": "Conta de vendas intragrupo",
         "help": "Creditada na contabilidade do vendedor pelo preço de transferência."
+      },
+      "finance_gl_cash": {
+        "help": "Creditada pela unidade que paga e debitada pela que recebe quando é registado um pagamento entre unidades.",
+        "label": "Conta de caixa e bancos"
       }
     },
     "units": {
@@ -3415,6 +3493,118 @@
       "shipped": "Enviada",
       "status": "Estado",
       "value": "Valor"
+    }
+  },
+  "finance": {
+    "reports": {
+      "title": "Relatórios da unidade",
+      "description": "Livros Excel para {units} · {warehouses}. Use o seletor no topo para mudar o conteúdo.",
+      "allUnits": "todas as unidades",
+      "allWarehouses": "todos os armazéns",
+      "from": "De",
+      "to": "Até",
+      "download": "Descarregar .xlsx",
+      "footnote": "Cada exportação fica registada no registo de auditoria. Períodos até um ano.",
+      "types": {
+        "stock": {
+          "title": "Stock disponível",
+          "hint": "Quantidade por armazém, SKU, localização, lote e estado, neste momento."
+        },
+        "movements": {
+          "title": "Movimentos de stock",
+          "hint": "Cada movimento do registo no período, com custo e valor."
+        },
+        "valuation": {
+          "title": "Valor do inventário",
+          "hint": "Quantidade, custo médio e valor por SKU e armazém, neste momento."
+        },
+        "journals": {
+          "title": "Lançamentos contabilísticos",
+          "hint": "Linhas de lançamento no período, com unidade contraparte, canal e encomenda."
+        },
+        "interUnit": {
+          "title": "Saldos entre unidades",
+          "hint": "O que cada unidade tem a receber e a pagar às outras, neste momento."
+        }
+      }
+    },
+    "interUnit": {
+      "title": "Saldos entre unidades",
+      "description": "Contas a receber e a pagar entre as unidades do grupo, a partir das suas contas intercompanhia.",
+      "settle": "Registar liquidação",
+      "balancesTitle": "Saldos em aberto",
+      "noBalances": "Sem saldos em aberto",
+      "noBalancesHint": "Os saldos aparecem quando uma unidade vende mercadoria a outra.",
+      "statement": "Extrato",
+      "pay": "Pagar",
+      "owes": "deve a {unit}",
+      "isOwed": "{unit} deve",
+      "settlementsTitle": "Pagamentos e compensações",
+      "noSettlements": "Ainda nada registado.",
+      "kinds": {
+        "PAYMENT": "Pagamento",
+        "NETTING": "Compensação"
+      },
+      "columns": {
+        "unit": "Unidade",
+        "counterparty": "Com",
+        "receivable": "A receber",
+        "payable": "A pagar",
+        "net": "Líquido",
+        "number": "Número",
+        "date": "Data",
+        "kind": "Tipo",
+        "between": "Entre",
+        "amount": "Montante",
+        "reference": "Referência",
+        "by": "Por",
+        "entry": "Lançamento",
+        "description": "Descrição"
+      },
+      "statementTitle": "Extrato de conta",
+      "statementDescription": "{unit} com {other}",
+      "from": "De",
+      "to": "Até",
+      "show": "Mostrar",
+      "opening": "Saldo inicial em {date}",
+      "closing": "Saldo final em {date}",
+      "noEntries": "Sem lançamentos neste período.",
+      "netHint": "Líquido = a receber − a pagar: positivo significa que {other} deve a {unit}.",
+      "settleTitle": "Registar liquidação",
+      "settleDescription": "Um pagamento salda o que uma unidade deve a outra; uma compensação anula dívidas mútuas. Os livros das duas unidades recebem um lançamento.",
+      "maxPayment": "Máximo que {payer} pode pagar a {payee}",
+      "maxNetting": "Máximo que pode ser compensado",
+      "settleSubmit": "Registar",
+      "kind": "Tipo",
+      "kindHint": "Numa compensação, pagador e recebedor podem estar em qualquer ordem.",
+      "payer": "Unidade que paga",
+      "payee": "Unidade que recebe",
+      "amount": "Montante",
+      "settledOn": "Data",
+      "reference": "Referência",
+      "referenceHint": "Número da transferência bancária ou semelhante.",
+      "notes": "Notas"
+    },
+    "periods": {
+      "title": "Fecho mensal",
+      "description": "Depois de fechado um mês, nenhum lançamento da unidade pode ter data nesse mês. O valor do stock no fim do mês fica guardado.",
+      "unitsTitle": "Unidades",
+      "columns": {
+        "unit": "Unidade",
+        "closedThrough": "Fechado até",
+        "stockValue": "Valor do stock",
+        "closedBy": "Fechado por",
+        "periodEnd": "Fim do mês"
+      },
+      "neverClosed": "Nunca fechado",
+      "reopen": "Reabrir",
+      "reopenReason": "Motivo",
+      "closeTitle": "Fechar um mês",
+      "closeHint": "Fechar um mês bloqueia também todos os meses anteriores. Só o último fecho pode ser reaberto.",
+      "closeSubmit": "Fechar mês",
+      "month": "Mês",
+      "notes": "Notas",
+      "historyTitle": "Histórico"
     }
   }
 }

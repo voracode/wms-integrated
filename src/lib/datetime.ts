@@ -337,6 +337,17 @@ export function getSlaStatus(
 const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** "2026-12-05" → Date at 00:00:00Z, the shape Prisma uses for @db.Date. */
+/** True for a real calendar date written YYYY-MM-DD (2026-02-31 is not). */
+export function isDateKey(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  try {
+    parseDateOnly(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function parseDateOnly(value: string): Date {
   const match = DATE_ONLY_PATTERN.exec(value.trim());
   if (!match) throw new RangeError(`Expected YYYY-MM-DD, got "${value}"`);
