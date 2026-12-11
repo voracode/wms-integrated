@@ -1,4 +1,4 @@
-import { ArrowRight, Building2, Plus, Scale, Truck } from "lucide-react";
+import { ArrowRight, Building2, Inbox, Plus, Scale, Truck } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
@@ -93,6 +93,12 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
               <Link href={`${BASE}/new`}>
                 <Plus aria-hidden />
                 {t("new")}
+              </Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link href={`${BASE}/request`}>
+                <Inbox aria-hidden />
+                {t("requestNew")}
               </Link>
             </Button>
             {canReconcile && (

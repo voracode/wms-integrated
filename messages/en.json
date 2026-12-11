@@ -612,7 +612,13 @@
     "businessUnitAccentInvalid": "The accent colour must look like #RRGGBB.",
     "businessUnitCurrencyInvalid": "The currency must be a three-letter code such as USD.",
     "businessUnitDefaultInactive": "The default business unit cannot be switched off.",
-    "interUnitSkuMissing": "{sku} does not exist in {unit}. Create a SKU with the same code in {unit} before sending it there."
+    "interUnitSkuMissing": "{sku} does not exist in {unit}. Create a SKU with the same code in {unit} before sending it there.",
+    "unitMoveBlocked": "Something changed since the check: the move is no longer possible. Look at the updated plan.",
+    "skuNotFound": "There is no SKU {sku} in that business unit.",
+    "skuCopyCategory": "The category {category} belongs to this unit only. Give the SKU a group-wide category first, or create the SKU in the other unit by hand.",
+    "skuCopyExists": "{unit} already has a SKU {sku}. Link the two instead.",
+    "transferRequestSameUnit": "Ask a warehouse of another business unit. Within your own unit, create an ordinary transfer.",
+    "transferRequestUnmapped": "Choose your SKU for {sku}."
   },
   "search": {
     "label": "Global search",
@@ -677,7 +683,16 @@
     "lines": "{count, plural, one {# line} other {# lines}}",
     "batchLine": "Batch {batch} · {qty} units · {date}",
     "expiresIn": "{days, plural, =0 {Expires today} one {# day left} other {# days left}}",
-    "expired": "Expired"
+    "expired": "Expired",
+    "units": {
+      "title": "Business units",
+      "description": "Each unit's own figures. Goods on the way between units are on nobody's shelf, so the group total counts every item once.",
+      "unit": "Unit",
+      "inTransitOut": "On the way to other units",
+      "interUnitSales": "Inter-unit sales this month",
+      "group": "Group",
+      "eliminated": "internal, not counted"
+    }
   },
   "list": {
     "search": "Search",
@@ -763,7 +778,13 @@
     "requisitionApproved": "Requisition approved: the ERP has been notified.",
     "requisitionCancelled": "Requisition cancelled.",
     "abcSaved": "Classification saved: {count, plural, one {# SKU updated} other {# SKUs updated}}.",
-    "userUnlocked": "Account unlocked. The user can try to sign in again."
+    "userUnlocked": "Account unlocked. The user can try to sign in again.",
+    "unitMoved": "Moved to the new business unit.",
+    "skuCopied": "SKU created in the other unit and linked.",
+    "skuLinked": "SKUs linked.",
+    "skuUnlinked": "Link removed.",
+    "transferRequestSent": "Request sent to the other unit. It maps the SKUs, approves and ships.",
+    "transferArrived": "Goods receipt created: the goods are on the dock, waiting for QC."
   },
   "fields": {
     "code": "Code",
@@ -1070,7 +1091,19 @@
       "stocked": "Stocked here",
       "stockedHint": "Untick if this warehouse never holds the item."
     },
-    "brands": "Brands"
+    "brands": "Brands",
+    "units": {
+      "title": "In other business units",
+      "description": "Inter-unit transfers and requests turn this SKU into its partner in the other unit: a saved link first, otherwise the SKU with the same code.",
+      "linked": "Linked",
+      "sameCode": "Same code",
+      "missing": "Not in this unit",
+      "copy": "Copy to {unit}",
+      "unlink": "Unlink",
+      "link": "Link",
+      "codePlaceholder": "Their SKU code",
+      "codeLabel": "SKU code in {unit}"
+    }
   },
   "inbound": {
     "po": {
@@ -1121,7 +1154,30 @@
       "release": "Release",
       "close": "Close order",
       "complete": "Complete",
-      "noReceipts": "Nothing has been received against this order yet."
+      "noReceipts": "Nothing has been received against this order yet.",
+      "print": "Print",
+      "document": {
+        "title": "Purchase order",
+        "back": "Back to the order",
+        "print": "Print",
+        "draftNote": "Draft: release the order before sending it to the supplier.",
+        "taxId": "Tax ID {taxId}",
+        "date": "Date {date}",
+        "expected": "Delivery by {date}",
+        "supplier": "Supplier",
+        "deliverTo": "Deliver to",
+        "columns": {
+          "item": "Item",
+          "qty": "Quantity",
+          "unitPrice": "Unit price",
+          "amount": "Amount"
+        },
+        "total": "Total",
+        "terms": "Payment {days} days after invoice. Please quote the order number on the delivery note and invoice.",
+        "notes": "Notes: {notes}",
+        "approvedBy": "Approved by",
+        "acceptedBy": "Accepted by the supplier"
+      }
     },
     "receiving": {
       "title": "Receiving",
@@ -1175,7 +1231,8 @@
       "nothingCounted": "Nothing counted yet. Scan the first item.",
       "removeLine": "Remove line",
       "removeSerial": "Remove serial",
-      "expectedTitle": "Still expected on the order"
+      "expectedTitle": "Still expected on the order",
+      "transfer": "Inter-unit transfer"
     },
     "qc": {
       "title": "Quality control",
@@ -1449,7 +1506,28 @@
         "shippedBy": "Shipped by (name and signature)",
         "receivedBy": "Received by (name and signature)",
         "signHint": "Date and time"
-      }
+      },
+      "requestNew": "Request from another unit",
+      "requestDescription": "Ask another business unit for goods, delivered to {warehouse}. Use your own SKUs; the other unit matches them to its own.",
+      "requestSend": "Send request",
+      "requestSource": "Ask warehouse",
+      "chooseSource": "Choose a warehouse of another unit",
+      "requestSourceHint": "The other unit approves, ships and invoices at cost plus its markup.",
+      "requestLinesHint": "Your own SKUs and the quantities you need. The figure shown is your current stock.",
+      "selectWarehouseRequest": "Choose your warehouse in the top bar first: the goods are delivered there.",
+      "grnLink": "Received through goods receipt",
+      "requestTitle": "Requested by {unit}",
+      "requestHintOpen": "Match each requested SKU to a SKU of {unit}. The match is saved, so the next request fills in by itself.",
+      "requestHintDone": "What the receiving unit asked for, in its own SKUs.",
+      "mapAndApprove": "Match and approve",
+      "theirSku": "Their SKU ({unit})",
+      "yourSku": "Your SKU ({unit})",
+      "mappedByLink": "From a saved link",
+      "mappedByCode": "Same code",
+      "mapHint": "Type your SKU code",
+      "viaGrnTitle": "Receive with quality control",
+      "viaGrnHint": "Book the goods onto the receiving dock as a goods receipt from {unit}, then check them in QC and put them away like a purchase.",
+      "viaGrn": "Receive through goods receipt"
     },
     "counts": {
       "title": "Cycle counts",
@@ -2260,7 +2338,8 @@
         "empty": "No synchronisation recorded yet",
         "resource": "Resource",
         "lastSynced": "Last synchronised",
-        "lastStatus": "Last result"
+        "lastStatus": "Last result",
+        "unit": "Unit"
       }
     },
     "deliveries": {
@@ -3252,6 +3331,64 @@
       "suppliers": "Suppliers",
       "channels": "Channels",
       "brands": "Brands"
+    },
+    "move": {
+      "open": "Move data",
+      "title": "Move data between units",
+      "description": "Everything started in Vorakai. Move warehouses, SKUs and suppliers to the unit they belong to.",
+      "kindLabel": "What to move",
+      "kinds": {
+        "warehouse": "Warehouse",
+        "sku": "SKU",
+        "supplier": "Supplier"
+      },
+      "rules": {
+        "warehouse": {
+          "title": "Move a warehouse",
+          "text": "The SKUs stored in it move with it, so they may hold stock nowhere else. Nothing may be open in the warehouse: orders, receipts, transfers, counts, returns."
+        },
+        "sku": {
+          "title": "Move a SKU",
+          "text": "Only a SKU without stock: stock moves with its warehouse or by an inter-unit transfer. Supplier links and channel listings stay behind; the brand comes along by name."
+        },
+        "supplier": {
+          "title": "Move a supplier",
+          "text": "Only when no purchase order, receipt or requisition is open with it. A supplier used by several units is better created again in each of them."
+        }
+      },
+      "fromUnit": "From unit",
+      "toUnit": "To unit",
+      "item": {
+        "warehouse": "Warehouse",
+        "sku": "SKU code",
+        "supplier": "Supplier"
+      },
+      "skuCodePlaceholder": "e.g. GRO-RIC-25",
+      "choose": "Choose…",
+      "check": "Check",
+      "nothingInUnit": "This unit has none.",
+      "skuNotFound": "No SKU {code} in this unit.",
+      "blocked": "This move cannot be made yet:",
+      "ready": "Ready to move. This is what will happen:",
+      "blockers": {
+        "sameUnit": "It already belongs to that unit.",
+        "targetInactive": "The target unit is inactive.",
+        "openDocuments": "{count, plural, one {# document is} other {# documents are}} still open. Finish or cancel them first.",
+        "skuStockedElsewhere": "{sku} also has stock in {warehouse}. Transfer it out first.",
+        "skuHasStock": "The SKU has stock in {warehouses}. Move the warehouse, or send the stock with an inter-unit transfer.",
+        "codeTaken": "The target unit already uses the code {code}.",
+        "barcodeTaken": "The target unit already uses the barcode {barcode}.",
+        "categoryOfOtherUnit": "{sku} is in category {category}, which belongs to another unit."
+      },
+      "plan": {
+        "skus": "{count, plural, =0 {No SKUs} one {# SKU} other {# SKUs}} change unit",
+        "brandsCreated": "Brands created in the target unit",
+        "dropped": "Dropped (they belong to the old unit)",
+        "droppedValues": "{suppliers} supplier links · {listings} channel listings · {settings} warehouse settings",
+        "usersGranted": "Users who get access to {unit}"
+      },
+      "historyStays": "History stays as it happened: ledger, journals and closed documents keep their unit.",
+      "confirm": "Move to {unit}"
     }
   },
   "interUnitReport": {

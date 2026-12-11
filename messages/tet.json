@@ -612,7 +612,13 @@
     "businessUnitAccentInvalid": "Kór destake tenke hanesan #RRGGBB.",
     "businessUnitCurrencyInvalid": "Moeda tenke kódigu letra tolu hanesan USD.",
     "businessUnitDefaultInactive": "Unidade negósiu padraun labele hamate.",
-    "interUnitSkuMissing": "{sku} la iha iha {unit}. Kria SKU ho kódigu hanesan iha {unit} molok haruka ba neba."
+    "interUnitSkuMissing": "{sku} la iha iha {unit}. Kria SKU ho kódigu hanesan iha {unit} molok haruka ba neba.",
+    "unitMoveBlocked": "Iha buat ruma muda dezde verifikasaun: la bele muda tan. Haree planu foun.",
+    "skuNotFound": "La iha SKU {sku} iha unidade negósiu ne'e.",
+    "skuCopyCategory": "Kategoria {category} pertense de'it ba unidade ne'e. Fó uluk kategoria grupu ba SKU, ka kria SKU iha unidade seluk ho liman.",
+    "skuCopyExists": "{unit} iha ona SKU {sku}. Liga sira na'in-rua de'it.",
+    "transferRequestSameUnit": "Husu ba armazén husi unidade negósiu seluk. Iha ita-nia unidade rasik, kria transferénsia normál.",
+    "transferRequestUnmapped": "Hili ita-nia SKU ba {sku}."
   },
   "search": {
     "label": "Buka jerál",
@@ -677,7 +683,16 @@
     "lines": "{count, plural, one {Liña #} other {Liña #}}",
     "batchLine": "Lote {batch} · unidade {qty} · {date}",
     "expiresIn": "{days, plural, =0 {Remata ohin} one {Sobra loron #} other {Sobra loron #}}",
-    "expired": "Validade liu ona"
+    "expired": "Validade liu ona",
+    "units": {
+      "title": "Unidade negósiu",
+      "description": "Unidade ida-idak nia númeru rasik. Sasán ne'ebé iha dalan entre unidade la iha ema nia prateleira, entaun totál grupu konta sasán ida-idak dala ida de'it.",
+      "unit": "Unidade",
+      "inTransitOut": "Iha dalan ba unidade seluk",
+      "interUnitSales": "Fa'an entre unidade fulan ne'e",
+      "group": "Grupu",
+      "eliminated": "internu, la konta"
+    }
   },
   "list": {
     "search": "Buka",
@@ -763,7 +778,13 @@
     "requisitionApproved": "Rekizisaun aprova ona: ERP hetan ona informasaun.",
     "requisitionCancelled": "Rekizisaun kansela ona.",
     "abcSaved": "Klasifikasaun rai ona: SKU {count, plural, other {#}} atualiza ona.",
-    "userUnlocked": "Konta loke ona. Utilizadór bele koko tama fali."
+    "userUnlocked": "Konta loke ona. Utilizadór bele koko tama fali.",
+    "unitMoved": "Muda ona ba unidade negósiu foun.",
+    "skuCopied": "SKU kria ona iha unidade seluk no liga ona.",
+    "skuLinked": "SKU liga ona.",
+    "skuUnlinked": "Ligasaun hasai ona.",
+    "transferRequestSent": "Pedidu haruka ona ba unidade seluk. Sira liga SKU, aprova no haruka.",
+    "transferArrived": "Simu sasán kria ona: sasán iha kais, hein kontrolu kualidade."
   },
   "fields": {
     "code": "Kódigu",
@@ -1070,7 +1091,19 @@
       "stocked": "Rai iha ne'e",
       "stockedHint": "Hasai marka se armazén ne'e nunka rai sasán ne'e."
     },
-    "brands": "Marka"
+    "brands": "Marka",
+    "units": {
+      "title": "Iha unidade negósiu seluk",
+      "description": "Transferénsia no pedidu entre unidade troka SKU ne'e ba ninia pár iha unidade seluk: uluk ligasaun ne'ebé rai ona, se la iha, SKU ho kódigu hanesan.",
+      "linked": "Liga ona",
+      "sameCode": "Kódigu hanesan",
+      "missing": "La iha iha unidade ne'e",
+      "copy": "Kopia ba {unit}",
+      "unlink": "Hasai ligasaun",
+      "link": "Liga",
+      "codePlaceholder": "Sira-nia kódigu SKU",
+      "codeLabel": "Kódigu SKU iha {unit}"
+    }
   },
   "inbound": {
     "po": {
@@ -1121,7 +1154,30 @@
       "release": "Liberta",
       "close": "Taka orden",
       "complete": "Kompletu",
-      "noReceipts": "Seidauk simu sasán ruma husi orden ida ne'e."
+      "noReceipts": "Seidauk simu sasán ruma husi orden ida ne'e.",
+      "print": "Imprime",
+      "document": {
+        "title": "Orden sosa",
+        "back": "Fila ba orden",
+        "print": "Imprime",
+        "draftNote": "Rascunho: liberta orden antes haruka ba fornesedór.",
+        "taxId": "NIF {taxId}",
+        "date": "Data {date}",
+        "expected": "Entrega to'o {date}",
+        "supplier": "Fornesedór",
+        "deliverTo": "Entrega ba",
+        "columns": {
+          "item": "Artigu",
+          "qty": "Kuantidade",
+          "unitPrice": "Folin unitáriu",
+          "amount": "Montante"
+        },
+        "total": "Totál",
+        "terms": "Selu loron {days} depois fatura. Favór hakerek númeru orden iha guia entrega no fatura.",
+        "notes": "Nota: {notes}",
+        "approvedBy": "Aprova husi",
+        "acceptedBy": "Simu husi fornesedór"
+      }
     },
     "receiving": {
       "title": "Simu sasán",
@@ -1175,7 +1231,8 @@
       "nothingCounted": "Seidauk konta buat ida. Scan sasán dahuluk.",
       "removeLine": "Hasai liña",
       "removeSerial": "Hasai númeru série",
-      "expectedTitle": "Sei hein iha orden"
+      "expectedTitle": "Sei hein iha orden",
+      "transfer": "Transferénsia entre unidade"
     },
     "qc": {
       "title": "Kontrolu kualidade",
@@ -1449,7 +1506,28 @@
         "shippedBy": "Haruka husi (naran no asinatura)",
         "receivedBy": "Simu husi (naran no asinatura)",
         "signHint": "Data no oras"
-      }
+      },
+      "requestNew": "Husu ba unidade seluk",
+      "requestDescription": "Husu sasán ba unidade negósiu seluk, entrega ba {warehouse}. Uza ita-nia SKU rasik; unidade seluk liga ba sira-nia SKU.",
+      "requestSend": "Haruka pedidu",
+      "requestSource": "Husu ba armazén",
+      "chooseSource": "Hili armazén husi unidade seluk",
+      "requestSourceHint": "Unidade seluk aprova, haruka no fatura ho kustu tan sira-nia marjen.",
+      "requestLinesHint": "Ita-nia SKU rasik no kuantidade ne'ebé presiza. Númeru ne'ebé hatudu mak ita-nia stok agora.",
+      "selectWarehouseRequest": "Hili uluk ita-nia armazén iha bara leten: sasán entrega ba ne'ebá.",
+      "grnLink": "Simu liu husi simu sasán",
+      "requestTitle": "Husu husi {unit}",
+      "requestHintOpen": "Liga SKU ida-idak ne'ebé husu ba SKU husi {unit}. Ligasaun rai, entaun pedidu tuirmai prense mesak.",
+      "requestHintDone": "Saida mak unidade simu husu, iha sira-nia SKU rasik.",
+      "mapAndApprove": "Liga no aprova",
+      "theirSku": "Sira-nia SKU ({unit})",
+      "yourSku": "Ita-nia SKU ({unit})",
+      "mappedByLink": "Husi ligasaun ne'ebé rai ona",
+      "mappedByCode": "Kódigu hanesan",
+      "mapHint": "Hakerek ita-nia kódigu SKU",
+      "viaGrnTitle": "Simu ho kontrolu kualidade",
+      "viaGrnHint": "Rejista sasán iha kais simu hanesan simu sasán husi {unit}, depois verifika iha QC no rai hanesan sosa.",
+      "viaGrn": "Simu liu husi simu sasán"
     },
     "counts": {
       "title": "Kontajen siklu",
@@ -2260,7 +2338,8 @@
         "empty": "Seidauk iha sinkronizasaun ne'ebé rejistu",
         "resource": "Rekursu",
         "lastSynced": "Sinkroniza ikus",
-        "lastStatus": "Rezultadu ikus"
+        "lastStatus": "Rezultadu ikus",
+        "unit": "Unidade"
       }
     },
     "deliveries": {
@@ -3252,6 +3331,64 @@
       "suppliers": "Fornesedór",
       "channels": "Kanál",
       "brands": "Marka"
+    },
+    "move": {
+      "open": "Muda dadus",
+      "title": "Muda dadus entre unidade",
+      "description": "Buat hotu hahú iha Vorakai. Muda armazén, SKU no fornesedór ba unidade ne'ebé sira pertense.",
+      "kindLabel": "Saida mak atu muda",
+      "kinds": {
+        "warehouse": "Armazén",
+        "sku": "SKU",
+        "supplier": "Fornesedór"
+      },
+      "rules": {
+        "warehouse": {
+          "title": "Muda armazén",
+          "text": "SKU ne'ebé rai iha laran muda hamutuk, entaun sira la bele iha stok iha fatin seluk. La bele iha buat loke iha armazén: enkomenda, simu, transferénsia, kontajen, devolusaun."
+        },
+        "sku": {
+          "title": "Muda SKU",
+          "text": "SKU ne'ebé la iha stok de'it: stok muda hamutuk ho ninia armazén ka liu husi transferénsia entre unidade. Ligasaun fornesedór no anúnsiu kanál hela; marka tuir naran."
+        },
+        "supplier": {
+          "title": "Muda fornesedór",
+          "text": "De'it bainhira la iha enkomenda, simu ka rekizisaun ne'ebé loke ho nia. Fornesedór ne'ebé unidade barak uza, di'ak liu kria fali iha unidade ida-idak."
+        }
+      },
+      "fromUnit": "Husi unidade",
+      "toUnit": "Ba unidade",
+      "item": {
+        "warehouse": "Armazén",
+        "sku": "Kódigu SKU",
+        "supplier": "Fornesedór"
+      },
+      "skuCodePlaceholder": "ez. GRO-RIC-25",
+      "choose": "Hili…",
+      "check": "Verifika",
+      "nothingInUnit": "Unidade ne'e seidauk iha.",
+      "skuNotFound": "La iha SKU {code} iha unidade ne'e.",
+      "blocked": "Seidauk bele muda:",
+      "ready": "Prontu atu muda. Ne'e mak sei akontese:",
+      "blockers": {
+        "sameUnit": "Pertense ona ba unidade ne'e.",
+        "targetInactive": "Unidade destinu la ativu.",
+        "openDocuments": "{count, plural, other {Dokumentu # mak}} sei loke. Remata ka kansela uluk.",
+        "skuStockedElsewhere": "{sku} mós iha stok iha {warehouse}. Transfere sai uluk.",
+        "skuHasStock": "SKU iha stok iha {warehouses}. Muda armazén, ka haruka stok ho transferénsia entre unidade.",
+        "codeTaken": "Unidade destinu uza ona kódigu {code}.",
+        "barcodeTaken": "Unidade destinu uza ona kódigu barra {barcode}.",
+        "categoryOfOtherUnit": "{sku} iha kategoria {category}, ne'ebé pertense ba unidade seluk."
+      },
+      "plan": {
+        "skus": "{count, plural, =0 {La iha SKU} other {SKU #}} muda unidade",
+        "brandsCreated": "Marka ne'ebé kria iha unidade destinu",
+        "dropped": "Hasai (pertense ba unidade tuan)",
+        "droppedValues": "Ligasaun fornesedór {suppliers} · anúnsiu kanál {listings} · konfigurasaun armazén {settings}",
+        "usersGranted": "Utilizadór ne'ebé hetan asesu ba {unit}"
+      },
+      "historyStays": "Istória hela hanesan akontese: rejistu stok, jornál no dokumentu taka mantein sira-nia unidade.",
+      "confirm": "Muda ba {unit}"
     }
   },
   "interUnitReport": {

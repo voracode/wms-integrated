@@ -41,6 +41,7 @@ export default async function ReceivingQueuePage({ searchParams }: { searchParam
     include: {
       supplier: { select: { name: true } },
       purchaseOrder: { select: { poNumber: true } },
+      stockTransfer: { select: { transferNumber: true } },
       warehouse: { select: { code: true } },
       _count: { select: { lines: true } },
     },
@@ -93,7 +94,7 @@ export default async function ReceivingQueuePage({ searchParams }: { searchParam
                 <Link href={`/inbound/receiving/${grn.id}`} className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 hover:bg-muted/50">
                   <span className="font-mono text-sm font-medium">{grn.grnNumber}</span>
                   <span className="text-sm text-muted-foreground">
-                    {grn.purchaseOrder?.poNumber} · {grn.supplier.name}
+                    {grn.purchaseOrder?.poNumber ?? grn.stockTransfer?.transferNumber} · {grn.supplier.name}
                     {multi && ` · ${grn.warehouse.code}`}
                   </span>
                   <span className="text-xs text-muted-foreground">{t("linesCount", { count: grn._count.lines })}</span>

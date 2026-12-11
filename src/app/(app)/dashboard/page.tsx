@@ -13,13 +13,16 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SlaBadge, StatusBadge } from "@/components/ui/status-badge";
 import { formatUSD } from "@/lib/currency";
-import { EXPIRY_HORIZON_DAYS, getDashboardData, type DashboardAccess } from "@/lib/dashboard";
+import { UnitLogo } from "@/components/shell/unit-switcher";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { EXPIRY_HORIZON_DAYS, getDashboardData, getUnitBreakdown, type DashboardAccess } from "@/lib/dashboard";
 import { daysUntil, formatDate, formatDateOnlyDisplay } from "@/lib/datetime";
 import { formatQuantity } from "@/lib/format";
 import { rise } from "@/lib/motion";
 import { requirePermission } from "@/lib/rbac/guards";
 import { can } from "@/lib/rbac/permissions";
 import { TONE_CLASSES, type Tone } from "@/lib/status-tone";
+import { ALL_UNITS, getUnitScope } from "@/lib/unit-context";
 import { getWarehouseScope } from "@/lib/warehouse-context";
 import { cn } from "@/lib/utils";
 
@@ -30,12 +33,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function DashboardPage() {
   const session = await requirePermission("dashboard.view");
-  const [t, tNav, tPriority, locale, scope] = await Promise.all([
+  const [t, tNav, tPriority, locale, scope, unitScope] = await Promise.all([
     getTranslations("dashboard"),
     getTranslations("nav"),
     getTranslations("priority"),
     getLocale(),
     getWarehouseScope(),
+    getUnitScope(),
   ]);
   const role = session.user.role;
 
@@ -67,7 +71,14 @@ export default async function DashboardPage() {
   };
 
   const now = new Date();
-  const data = await getDashboardData(scope.ids, access, now);
+  // Group mode: the units side by side, each with its own figures, over every warehouse the user can see (whichever
+  // one is selected for the panels below).
+  const groupMode = unitScope.selected === ALL_UNITS;
+  const [data, units] = await Promise.all([
+    getDashboardData(scope.ids, access, now),
+    groupMode ? getUnitBreakdown(scope.available.map((w) => w.id), access, now) : Promise.resolve([]),
+  ]);
+  const sum = (pick: (row: (typeof units)[number]) => string | number | null) => units.reduce((s, row) => s + Number(pick(row) ?? 0), 0);
   const firstName = (session.user.name ?? "").split(/\s+/)[0] ?? "";
   const where = scope.current?.name ?? t("allWarehousesLabel");
 
@@ -112,6 +123,55 @@ export default async function DashboardPage() {
           />
         )}
       </section>
+
+      {units.length > 1 && (
+        <Card style={rise(5)} className="dash-rise min-w-0 gap-0 overflow-hidden py-0">
+          <CardHeader className="border-b py-4">
+            <CardTitle className="text-base">{t("units.title")}</CardTitle>
+            <CardDescription>{t("units.description")}</CardDescription>
+          </CardHeader>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("units.unit")}</TableHead>
+                {access.stockValue && <TableHead className="text-right">{t("kpis.stockValue")}</TableHead>}
+                {access.orders && <TableHead className="text-right">{t("kpis.ordersInQueue")}</TableHead>}
+                {access.inbound && <TableHead className="text-right">{t("kpis.inboundPending")}</TableHead>}
+                {access.stockValue && <TableHead className="text-right">{t("units.inTransitOut")}</TableHead>}
+                {access.stockValue && <TableHead className="text-right">{t("units.interUnitSales")}</TableHead>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {units.map((row) => (
+                <TableRow key={row.unit.id}>
+                  <TableCell>
+                    <span className="flex items-center gap-2.5">
+                      <UnitLogo unit={row.unit} className="size-6 max-w-none" />
+                      <span className="font-mono text-sm font-medium">{row.unit.code}</span>
+                      <span className="truncate text-sm text-muted-foreground">{row.unit.name}</span>
+                    </span>
+                  </TableCell>
+                  {access.stockValue && <TableCell className="tabular text-right">{formatUSD(row.stockValue ?? 0)}</TableCell>}
+                  {access.orders && <TableCell className="tabular text-right">{formatQuantity(row.openOrders ?? 0, locale)}</TableCell>}
+                  {access.inbound && <TableCell className="tabular text-right">{formatQuantity(row.openPurchaseOrders ?? 0, locale)}</TableCell>}
+                  {access.stockValue && <TableCell className="tabular text-right">{formatUSD(row.inTransitOut ?? 0)}</TableCell>}
+                  {access.stockValue && <TableCell className="tabular text-right text-muted-foreground">{formatUSD(row.interUnitSales ?? 0)}</TableCell>}
+                </TableRow>
+              ))}
+            </TableBody>
+            <TableFooter>
+              <TableRow>
+                <TableCell className="font-medium">{t("units.group")}</TableCell>
+                {access.stockValue && <TableCell className="tabular text-right font-medium">{formatUSD(sum((r) => r.stockValue))}</TableCell>}
+                {access.orders && <TableCell className="tabular text-right font-medium">{formatQuantity(sum((r) => r.openOrders), locale)}</TableCell>}
+                {access.inbound && <TableCell className="tabular text-right font-medium">{formatQuantity(sum((r) => r.openPurchaseOrders), locale)}</TableCell>}
+                {access.stockValue && <TableCell className="tabular text-right font-medium">{formatUSD(sum((r) => r.inTransitOut))}</TableCell>}
+                {access.stockValue && <TableCell className="text-right text-xs text-muted-foreground">{t("units.eliminated")}</TableCell>}
+              </TableRow>
+            </TableFooter>
+          </Table>
+        </Card>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         {data.orders && (

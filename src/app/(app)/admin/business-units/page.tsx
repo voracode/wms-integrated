@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { ArrowRightLeft, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
@@ -38,12 +38,20 @@ export default async function BusinessUnitsPage({ searchParams }: { searchParams
         description={t("description")}
         actions={
           groupAdmin && (
+            <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link href={`${BASE}/move`}>
+                <ArrowRightLeft aria-hidden />
+                {t("move.open")}
+              </Link>
+            </Button>
             <Button asChild variant="secondary">
               <Link href={`${BASE}/new`}>
                 <Plus aria-hidden />
                 {t("new")}
               </Link>
             </Button>
+            </div>
           )
         }
       />

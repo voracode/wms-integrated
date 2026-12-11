@@ -14,6 +14,7 @@ import { formatDuration } from "@/lib/datetime";
 import { getDb } from "@/lib/db";
 import { formatNumber, formatPercent, formatQuantity } from "@/lib/format";
 import { requirePermission } from "@/lib/rbac/guards";
+import { getUnitScope } from "@/lib/unit-context";
 
 import { EndpointStateBadge, endpointState } from "./_monitor/endpoint-state";
 import { SYSTEMS } from "./_monitor/queries";
@@ -40,11 +41,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function IntegrationHubPage() {
   await requirePermission("integrations.monitor");
-  const [t, tNav, tSystem, locale] = await Promise.all([
+  const [t, tNav, tSystem, locale, unitScope] = await Promise.all([
     getTranslations("hub.overview"),
     getTranslations("nav"),
     getTranslations("system"),
     getLocale(),
+    getUnitScope(),
   ]);
 
   const now = new Date();
@@ -71,7 +73,13 @@ export default async function IntegrationHubPage() {
       take: 200,
       select: { id: true, name: true, system: true, isActive: true, disabledAt: true, disabledReason: true, consecutiveFailures: true, lastSuccessAt: true, lastFailureAt: true },
     }),
-    db.integrationSyncState.findMany({ orderBy: [{ system: "asc" }, { resource: "asc" }], take: 100 }),
+    // Each unit is its own company with its own accounting connection: its own sync cursors, shown per unit.
+    db.integrationSyncState.findMany({
+      where: { businessUnitId: { in: unitScope.ids } },
+      orderBy: [{ businessUnit: { code: "asc" } }, { system: "asc" }, { resource: "asc" }],
+      take: 100,
+      include: { businessUnit: { select: { code: true, name: true } } },
+    }),
     db.webhookDeliveryAttempt.findMany({
       where: { success: false },
       orderBy: { startedAt: "desc" },
@@ -343,6 +351,7 @@ export default async function IntegrationHubPage() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead>{t("sync.unit")}</TableHead>
                   <TableHead>{t("sync.resource")}</TableHead>
                   <TableHead>{t("sync.lastSynced")}</TableHead>
                   <TableHead>{t("sync.lastStatus")}</TableHead>
@@ -351,6 +360,9 @@ export default async function IntegrationHubPage() {
               <TableBody>
                 {syncStates.map((state) => (
                   <TableRow key={state.id}>
+                    <TableCell title={state.businessUnit.name}>
+                      <span className="font-mono text-xs font-medium">{state.businessUnit.code}</span>
+                    </TableCell>
                     <TableCell>
                       <span className="font-mono text-xs font-medium">{state.resource}</span>
                       <p className="text-xs text-muted-foreground">{tSystem(state.system)}</p>

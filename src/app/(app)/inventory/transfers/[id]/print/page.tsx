@@ -90,7 +90,7 @@ export default async function TransferDocumentPage({ params }: Props) {
       </div>
 
       <article id="transfer-document" aria-label={title} className="space-y-6 rounded-xl border p-8 text-sm shadow-sm">
-        <header className="flex items-start justify-between gap-6 border-b pb-5">
+        <header className="flex flex-wrap items-start justify-between gap-6 border-b pb-5">
           <div className="flex items-center gap-4">
             {issuer.logoUrl && <Image src={issuer.logoUrl} alt="" width={56} height={56} className="size-14 max-w-none rounded-md bg-black object-contain" />}
             <div>
@@ -98,7 +98,7 @@ export default async function TransferDocumentPage({ params }: Props) {
               {issuer.taxId && <p className="text-xs">{t("taxId", { taxId: issuer.taxId })}</p>}
             </div>
           </div>
-          <div className="text-right">
+          <div className="sm:text-right print:text-right">
             <p className="text-xl font-black tracking-tight uppercase">{title}</p>
             <p className="font-mono text-base font-semibold">{transfer.transferNumber}</p>
             <p className="text-xs">{t("date", { date: formatDate(transfer.shippedAt ?? transfer.approvedAt ?? transfer.createdAt, locale) })}</p>

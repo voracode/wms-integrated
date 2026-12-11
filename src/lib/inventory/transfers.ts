@@ -6,7 +6,10 @@ import { createJournalEntry, getGlAccounts, getInterUnitMarkup } from "../accoun
 import { todayInDili } from "../datetime";
 import { getDb, type Tx } from "../db";
 import { auditAs, DomainError, requireCan, requireWarehouse, type Actor } from "../domain";
+
+const canUseWarehouse = (actor: Actor, warehouseId: string) => actor.allWarehouses || actor.warehouseIds.includes(warehouseId);
 import { assertBinAccepts } from "../inbound/putaway";
+import { resolveLinkedSkus, saveSkuLink } from "../master-data/sku-units";
 import { resolveBin } from "../inbound/lookup";
 import { nextNumber } from "../numbering";
 import { enqueueEvent } from "../outbox";
@@ -88,16 +91,13 @@ export async function createTransfer(actor: Actor, input: CreateTransferInput): 
     const serial = skus.find((s) => s.trackingType === "SERIAL");
     if (serial) throw new DomainError("transferSerialUnsupported", { sku: serial.code });
 
-    // Inter-unit: every SKU needs its twin (same code) in the receiving unit.
+    // Inter-unit: every SKU needs its partner in the receiving unit (a saved link, else the same code).
     const targets = new Map<string, string>();
     if (interUnit) {
-      const twins = await tx.sku.findMany({
-        where: { businessUnitId: to.businessUnitId, code: { in: skus.map((s) => s.code) }, status: "ACTIVE" },
-        select: { id: true, code: true, trackingType: true },
-      });
+      const twins = await resolveLinkedSkus(tx, skus, to.businessUnitId);
       for (const sku of skus) {
-        const twin = twins.find((t) => t.code === sku.code);
-        if (!twin) throw new DomainError("interUnitSkuMissing", { sku: sku.code, unit: to.businessUnit.code });
+        const twin = twins.get(sku.id);
+        if (!twin || twin.status !== "ACTIVE") throw new DomainError("interUnitSkuMissing", { sku: sku.code, unit: to.businessUnit.code });
         if (twin.trackingType === "SERIAL") throw new DomainError("transferSerialUnsupported", { sku: sku.code });
         targets.set(sku.id, twin.id);
       }
@@ -159,6 +159,8 @@ export async function approveTransfer(actor: Actor, id: string): Promise<void> {
     const transfer = await lockTransfer(tx, id);
     requireWarehouse(actor, transfer.fromWarehouseId);
     if (transfer.status !== "REQUESTED") throw new DomainError("invalidState");
+    // A request from the receiving unit is approved with its mapping (approveTransferRequest).
+    if (transfer.lines.length === 0) throw new DomainError("transferNeedsLines");
     await tx.stockTransfer.update({ where: { id }, data: { status: "APPROVED", approvedAt: new Date(), approvedById: actor.id } });
     await auditAs(tx, actor, { action: "transfer.approve", entityType: "StockTransfer", entityId: id, warehouseId: transfer.fromWarehouseId, before: { status: "REQUESTED" }, after: { status: "APPROVED" } });
   });
@@ -168,7 +170,9 @@ export async function cancelTransfer(actor: Actor, id: string): Promise<void> {
   requireCan(actor, "inventory.transfer.manage");
   await getDb().$transaction(async (tx) => {
     const transfer = await lockTransfer(tx, id);
-    requireWarehouse(actor, transfer.fromWarehouseId);
+    // The receiving unit may withdraw its own request until the sender has approved it.
+    const byReceiver = transfer.requestedByReceiver && transfer.status === "REQUESTED" && canUseWarehouse(actor, transfer.toWarehouseId);
+    if (!byReceiver) requireWarehouse(actor, transfer.fromWarehouseId);
     if (transfer.status !== "DRAFT" && transfer.status !== "REQUESTED" && transfer.status !== "APPROVED") throw new DomainError("invalidState");
     await tx.stockTransfer.update({ where: { id }, data: { status: "CANCELLED" } });
     await auditAs(tx, actor, { action: "transfer.cancel", entityType: "StockTransfer", entityId: id, warehouseId: transfer.fromWarehouseId, before: { status: transfer.status }, after: { status: "CANCELLED" } });
@@ -443,5 +447,237 @@ export async function receiveTransfer(actor: Actor, id: string, receipts: Transf
       before: { status: transfer.status }, after: { status, units: units.toString() },
     });
     return { status, units: units.toNumber() };
+  });
+}
+
+// ── requests from the receiving unit ──────────────────────────────────────────────────────────────────────────
+
+export interface CreateTransferRequestInput {
+  /** The other unit's warehouse that should send the goods. */
+  fromWarehouseId: string;
+  /** The requester's own warehouse. */
+  toWarehouseId: string;
+  notes: string | null;
+  /** The requester's OWN SKUs; the sending unit maps them to its SKUs when it approves. */
+  lines: { skuId: string; qty: number }[];
+}
+
+/**
+ * The receiving unit asks another unit for goods, in its own SKUs. The request waits (REQUESTED) for the sending unit,
+ * which maps every line to one of its SKUs and approves (approveTransferRequest); from there it is an ordinary
+ * inter-unit transfer, shipped by the sender and received by the requester.
+ */
+export async function createTransferRequest(actor: Actor, input: CreateTransferRequestInput): Promise<{ id: string; transferNumber: string }> {
+  requireCan(actor, "inventory.transfer.manage");
+  requireWarehouse(actor, input.toWarehouseId);
+  if (input.lines.length === 0) throw new DomainError("transferNeedsLines");
+  if (input.lines.length > MAX_LINES) throw new DomainError("poLineInvalid");
+  if (new Set(input.lines.map((l) => l.skuId)).size !== input.lines.length) throw new DomainError("poDuplicateSku");
+  if (input.lines.some((l) => !isValidQuantity(l.qty))) throw new DomainError("invalidQuantity");
+
+  return getDb().$transaction(async (tx) => {
+    const select = { id: true, code: true, businessUnitId: true, businessUnit: { select: { code: true, isActive: true } } } as const;
+    const from = await tx.warehouse.findFirst({ where: { id: input.fromWarehouseId, isActive: true }, select });
+    const to = await tx.warehouse.findFirst({ where: { id: input.toWarehouseId, isActive: true }, select });
+    if (!from || !to || !from.businessUnit.isActive) throw new DomainError("warehouseRequired");
+    if (from.businessUnitId === to.businessUnitId) throw new DomainError("transferRequestSameUnit");
+
+    const skus = await tx.sku.findMany({ where: { id: { in: input.lines.map((l) => l.skuId) }, status: "ACTIVE" }, select: { id: true, code: true, businessUnitId: true, trackingType: true } });
+    if (skus.length !== input.lines.length) throw new DomainError("poInactiveSku");
+    if (skus.some((s) => s.businessUnitId !== to.businessUnitId)) throw new DomainError("businessUnitMismatch");
+    const serial = skus.find((s) => s.trackingType === "SERIAL");
+    if (serial) throw new DomainError("transferSerialUnsupported", { sku: serial.code });
+
+    const now = new Date();
+    const transfer = await tx.stockTransfer.create({
+      data: {
+        transferNumber: await nextNumber(tx, "TR", from.code, now),
+        fromWarehouseId: from.id,
+        toWarehouseId: to.id,
+        kind: "INTER_UNIT",
+        markupPercent: await getInterUnitMarkup(tx),
+        requestedByReceiver: true,
+        status: "REQUESTED",
+        requestedAt: now,
+        notes: input.notes,
+        createdById: actor.id,
+      },
+      select: { id: true, transferNumber: true },
+    });
+    await tx.stockTransferRequestLine.createMany({
+      data: input.lines.map((line, i) => ({ transferId: transfer.id, lineNo: i + 1, skuId: line.skuId, qty: new Prisma.Decimal(line.qty) })),
+    });
+    await auditAs(tx, actor, {
+      action: "transfer.request.create", entityType: "StockTransfer", entityId: transfer.id, warehouseId: to.id,
+      after: { transferNumber: transfer.transferNumber, from: from.code, fromUnit: from.businessUnit.code, lines: input.lines.length },
+    });
+    await enqueueEvent(tx, {
+      aggregateType: "StockTransfer", aggregateId: transfer.id, eventType: "transfer.requested", dedupeKey: `transfer.requested:${transfer.id}`,
+      warehouseId: from.id, correlationId: transfer.transferNumber,
+      payload: { transferNumber: transfer.transferNumber, from: from.code, to: to.code, fromUnit: from.businessUnit.code, toUnit: to.businessUnit.code, requestedAt: now.toISOString() },
+    });
+    return transfer;
+  });
+}
+
+/** For every request line: the sender's SKU it should become (a saved link or the same code), when there is one. */
+export async function suggestRequestMapping(transferId: string): Promise<Map<string, { id: string; code: string; name: string; linked: boolean }>> {
+  const db = getDb();
+  const transfer = await db.stockTransfer.findUnique({
+    where: { id: transferId },
+    select: { fromBusinessUnitId: true, requestLines: { select: { id: true, sku: { select: { id: true, code: true } } } } },
+  });
+  const result = new Map<string, { id: string; code: string; name: string; linked: boolean }>();
+  if (!transfer?.fromBusinessUnitId) return result;
+  const partners = await resolveLinkedSkus(db as unknown as Tx, transfer.requestLines.map((l) => l.sku), transfer.fromBusinessUnitId);
+  for (const line of transfer.requestLines) {
+    const partner = partners.get(line.sku.id);
+    if (partner && partner.status === "ACTIVE") result.set(line.id, { id: partner.id, code: partner.code, name: partner.name, linked: partner.linked });
+  }
+  return result;
+}
+
+/**
+ * The sending unit approves a request: each requested SKU is mapped to one of the sender's SKUs (by code), the mapping
+ * is saved as a SKU link for the next request, and the transfer gets its lines and is APPROVED.
+ */
+export async function approveTransferRequest(actor: Actor, id: string, mapping: { requestLineId: string; skuCode: string }[]): Promise<void> {
+  requireCan(actor, "inventory.count.approve");
+  await getDb().$transaction(async (tx) => {
+    const transfer = await lockTransfer(tx, id);
+    requireWarehouse(actor, transfer.fromWarehouseId);
+    if (!transfer.requestedByReceiver || transfer.status !== "REQUESTED" || transfer.lines.length > 0) throw new DomainError("invalidState");
+    const fromUnitId = transfer.fromBusinessUnitId!;
+    const requested = await tx.stockTransferRequestLine.findMany({ where: { transferId: id }, orderBy: { lineNo: "asc" }, include: { sku: { select: { id: true, code: true, businessUnitId: true } } } });
+
+    const lines: { skuId: string; batchId: string; toSkuId: string; qty: Prisma.Decimal }[] = [];
+    for (const request of requested) {
+      const code = mapping.find((m) => m.requestLineId === request.id)?.skuCode.trim().toUpperCase();
+      if (!code) throw new DomainError("transferRequestUnmapped", { sku: request.sku.code });
+      const sku = await tx.sku.findUnique({
+        where: { businessUnitId_code: { businessUnitId: fromUnitId, code } },
+        select: { id: true, code: true, status: true, trackingType: true, businessUnitId: true, batches: { where: { isDefault: true }, select: { id: true } } },
+      });
+      if (!sku || sku.status !== "ACTIVE") throw new DomainError("skuNotFound", { sku: code });
+      if (sku.trackingType === "SERIAL") throw new DomainError("transferSerialUnsupported", { sku: sku.code });
+      if (lines.some((l) => l.skuId === sku.id)) throw new DomainError("poDuplicateSku");
+      const placeholder = sku.batches[0];
+      if (!placeholder) throw new DomainError("invalidState");
+      await saveSkuLink(tx, sku, request.sku, actor.id);
+      lines.push({ skuId: sku.id, batchId: placeholder.id, toSkuId: request.sku.id, qty: request.qty });
+    }
+    await tx.stockTransferLine.createMany({
+      data: lines.map((l, i) => ({ transferId: id, lineNo: i + 1, skuId: l.skuId, batchId: l.batchId, toSkuId: l.toSkuId, qtyRequested: l.qty })),
+    });
+    await tx.stockTransfer.update({ where: { id }, data: { status: "APPROVED", approvedAt: new Date(), approvedById: actor.id } });
+    await auditAs(tx, actor, {
+      action: "transfer.request.approve", entityType: "StockTransfer", entityId: id, warehouseId: transfer.fromWarehouseId,
+      before: { status: "REQUESTED" }, after: { status: "APPROVED", lines: lines.length },
+    });
+  });
+}
+
+// ── receipt through a GRN ──────────────────────────────────────────────────────────────────────────────────────
+
+/** The sending unit as a supplier of the receiving unit (code = the sender's unit code), created the first time. */
+async function intercompanySupplier(tx: Tx, receivingUnitId: string, sendingUnitId: string): Promise<string> {
+  const sender = await tx.businessUnit.findUniqueOrThrow({ where: { id: sendingUnitId }, select: { code: true, name: true, legalName: true, taxId: true, currency: true } });
+  const existing = await tx.supplier.findFirst({ where: { businessUnitId: receivingUnitId, code: sender.code }, select: { id: true } });
+  if (existing) return existing.id;
+  const created = await tx.supplier.create({
+    data: {
+      businessUnitId: receivingUnitId, code: sender.code, name: sender.legalName || sender.name, taxId: sender.taxId, currency: sender.currency,
+      paymentTermsDays: 30, leadTimeDays: 1, notes: "Group company (inter-unit transfers)",
+    },
+    select: { id: true },
+  });
+  return created.id;
+}
+
+/**
+ * Receive an inter-unit transfer the way a purchase is received: a GRN in the destination warehouse, the shipped goods
+ * on the receiving dock as PENDING_QC at the transfer price, then QC and putaway on the GRN as usual. The sending unit
+ * is the GRN's supplier. Only for a transfer nothing of which has been received into bins yet.
+ */
+export async function receiveTransferIntoGrn(actor: Actor, id: string): Promise<{ grnId: string; grnNumber: string }> {
+  requireCan(actor, "inventory.transfer.manage");
+  requireCan(actor, "inbound.receive");
+  return getDb().$transaction(async (tx) => {
+    const transfer = await lockTransfer(tx, id);
+    requireWarehouse(actor, transfer.toWarehouseId);
+    if (transfer.kind !== "INTER_UNIT" || transfer.status !== "IN_TRANSIT" || transfer.lines.some((l) => l.qtyReceived.gt(0))) throw new DomainError("invalidState");
+    const existing = await tx.goodsReceipt.findUnique({ where: { stockTransferId: id }, select: { id: true } });
+    if (existing) throw new DomainError("invalidState");
+
+    const dock = await tx.bin.findFirst({
+      where: { warehouseId: transfer.toWarehouseId, status: "ACTIVE", zone: { type: "RECEIVING", isActive: true } },
+      orderBy: { code: "asc" },
+      select: { id: true, code: true },
+    });
+    if (!dock) throw new DomainError("noReceivingBin");
+
+    const now = new Date();
+    const supplierId = await intercompanySupplier(tx, transfer.toBusinessUnitId!, transfer.fromBusinessUnitId!);
+    const grn = await tx.goodsReceipt.create({
+      data: {
+        grnNumber: await nextNumber(tx, "GRN", transfer.toWarehouse.code, now),
+        warehouseId: transfer.toWarehouseId, supplierId, stockTransferId: id, status: "QC_PENDING", receivingBinId: dock.id,
+        deliveryNoteNo: transfer.transferNumber, receivedById: actor.id, receivedAt: now,
+      },
+      select: { id: true, grnNumber: true },
+    });
+
+    let purchased = new Prisma.Decimal(0);
+    let units = new Prisma.Decimal(0);
+    const ordered = [...transfer.lines].filter((l) => l.qtyShipped.gt(0)).sort((a, b) => (a.toSkuId ?? "").localeCompare(b.toSkuId ?? "") || a.lineNo - b.lineNo);
+    for (const [index, line] of ordered.entries()) {
+      const sku = line.toSku;
+      if (!sku || !line.toBatchId || !line.unitPrice || !line.lineValue) throw new DomainError("invalidState");
+      const grnLine = await tx.goodsReceiptLine.create({
+        data: {
+          goodsReceiptId: grn.id, lineNo: index + 1, skuId: sku.id, batchId: line.toBatchId,
+          qtyExpected: line.qtyShipped, qtyReceived: line.qtyShipped, unitCost: line.unitPrice,
+        },
+        select: { id: true },
+      });
+      await valuationReceive(tx, {
+        warehouseId: transfer.toWarehouseId, skuId: sku.id, method: sku.costingMethod, batchId: line.toBatchId,
+        qty: line.qtyShipped, unitCost: line.unitPrice, receivedAt: now, lineValue: line.lineValue, goodsReceiptLineId: grnLine.id,
+      });
+      await postMovement(tx, {
+        warehouseId: transfer.toWarehouseId, binId: dock.id, skuId: sku.id, batchId: line.toBatchId, status: "PENDING_QC",
+        qty: line.qtyShipped, type: "TRANSFER_IN", referenceType: "STOCK_TRANSFER", referenceId: transfer.id, referenceNo: transfer.transferNumber,
+        performedById: actor.id, unitCost: line.unitPrice, valueChange: line.lineValue, occurredAt: now, correlationId: randomUUID(),
+      });
+      await tx.stockTransferLine.update({ where: { id: line.id }, data: { qtyReceived: line.qtyShipped, toBinId: dock.id } });
+      purchased = purchased.add(line.lineValue);
+      units = units.add(line.qtyShipped);
+    }
+    if (ordered.length === 0) throw new DomainError("nothingToReceive");
+
+    if (purchased.gt(0)) {
+      const gl = await getGlAccounts(tx);
+      const from = transfer.fromBusinessUnit.code;
+      await createJournalEntry(tx, {
+        type: "INTER_UNIT_PURCHASE", warehouseId: transfer.toWarehouseId, warehouseCode: transfer.toWarehouse.code,
+        referenceType: "STOCK_TRANSFER", referenceId: transfer.id, referenceNo: transfer.transferNumber,
+        description: `Inter-unit purchase ${transfer.transferNumber} from ${from} (${grn.grnNumber})`, at: now,
+        lines: [
+          { account: gl.inventory, debit: purchased, description: `Stock in ${grn.grnNumber}` },
+          { account: gl.intercompanyPayable, credit: purchased, description: `Due to ${from}` },
+        ],
+      });
+    }
+    await tx.stockTransfer.update({ where: { id }, data: { status: "RECEIVED", receivedAt: now } });
+    await enqueueEvent(tx, {
+      aggregateType: "StockTransfer", aggregateId: transfer.id, eventType: "transfer.received",
+      dedupeKey: `transfer.received:${transfer.id}:grn`, warehouseId: transfer.toWarehouseId, correlationId: transfer.transferNumber,
+      payload: { transferNumber: transfer.transferNumber, status: "RECEIVED", receivedAt: now.toISOString(), grnNumber: grn.grnNumber, units: units.toString() },
+    });
+    await auditAs(tx, actor, {
+      action: "transfer.receiveGrn", entityType: "StockTransfer", entityId: id, warehouseId: transfer.toWarehouseId,
+      before: { status: transfer.status }, after: { status: "RECEIVED", grnNumber: grn.grnNumber, units: units.toString() },
+    });
+    return { grnId: grn.id, grnNumber: grn.grnNumber };
   });
 }

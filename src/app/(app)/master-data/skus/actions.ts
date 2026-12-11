@@ -4,9 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { currentActor, domainErrorCode, errorQuery } from "@/lib/actions/actor";
 import { audit, pick, selectedIds, snapshot } from "@/lib/actions/context";
 import { getDb } from "@/lib/db";
-import { DomainError } from "@/lib/domain";
+import { DomainError, type Actor } from "@/lib/domain";
+import { copySkuToUnit, linkSkuToUnit, unlinkSku } from "@/lib/master-data/sku-units";
 import { formError, formValues, parseForm, uniqueViolation, type FormState } from "@/lib/form-state";
 import { brandIdFor } from "@/lib/master-data/brands";
 import {
@@ -390,4 +392,35 @@ export async function toggleCategoryAction(formData: FormData): Promise<void> {
 
   revalidatePath(`${LIST}/categories`);
   redirect(`${LIST}/categories?notice=updated`);
+}
+
+// ── the same SKU in other business units ─────────────────────────────────────
+
+async function unitLinkTransition(formData: FormData, run: (actor: Actor, skuId: string, unitId: string) => Promise<string | void>, notice: string): Promise<never> {
+  const actor = await currentActor("masterdata.manage");
+  const skuId = String(formData.get("skuId") ?? "");
+  const unitId = String(formData.get("unitId") ?? "");
+  if (!isUuid(skuId) || !isUuid(unitId)) redirect(LIST);
+  let target = skuId;
+  try {
+    target = (await run(actor, skuId, unitId)) || skuId;
+  } catch (error) {
+    redirect(`${LIST}/${skuId}?${errorQuery(domainErrorCode(error))}#units`);
+  }
+  revalidatePath(LIST);
+  redirect(`${LIST}/${target}?notice=${notice}#units`);
+}
+
+export async function copySkuToUnitAction(formData: FormData): Promise<void> {
+  // Stays on the original: the copy is one click away in the card.
+  await unitLinkTransition(formData, async (actor, skuId, unitId) => void (await copySkuToUnit(actor, skuId, unitId)), "skuCopied");
+}
+
+export async function linkSkuToUnitAction(formData: FormData): Promise<void> {
+  const code = String(formData.get("code") ?? "").slice(0, 40);
+  await unitLinkTransition(formData, (actor, skuId, unitId) => linkSkuToUnit(actor, skuId, code, unitId), "skuLinked");
+}
+
+export async function unlinkSkuAction(formData: FormData): Promise<void> {
+  await unitLinkTransition(formData, (actor, skuId, unitId) => unlinkSku(actor, skuId, unitId), "skuUnlinked");
 }

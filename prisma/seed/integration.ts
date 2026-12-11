@@ -90,9 +90,11 @@ export async function seedIntegration(db: Db, refs: MasterRefs): Promise<{ creat
       });
     }
 
+    // The demo connections belong to the default unit (Vorakai); each unit gets its own when it is connected.
+    const unit = await db.businessUnit.findFirstOrThrow({ where: { isDefault: true }, select: { id: true } });
     await db.integrationSyncState.upsert({
-      where: { system_resource: { system: spec.system, resource: "default" } },
-      create: { system: spec.system, resource: "default", lastStatus: "NEVER_RUN" },
+      where: { businessUnitId_system_resource: { businessUnitId: unit.id, system: spec.system, resource: "default" } },
+      create: { businessUnitId: unit.id, system: spec.system, resource: "default", lastStatus: "NEVER_RUN" },
       update: {},
     });
   }

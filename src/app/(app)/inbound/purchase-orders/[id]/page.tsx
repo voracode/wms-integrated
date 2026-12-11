@@ -1,4 +1,4 @@
-import { Ban, CheckCheck, PackageCheck, Send } from "lucide-react";
+import { Ban, CheckCheck, PackageCheck, Printer, Send } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
@@ -78,6 +78,14 @@ export default async function PurchaseOrderPage({ params, searchParams }: Props)
         actions={
           <>
             <StatusBadge status={po.status} className="h-8 px-3 text-sm" />
+            {po.status !== "CANCELLED" && (
+              <Button asChild variant="outline">
+                <Link href={`/inbound/purchase-orders/${po.id}/print`} target="_blank">
+                  <Printer aria-hidden />
+                  {t("print")}
+                </Link>
+              </Button>
+            )}
             {canReceive && receivable && (
               <form action={startReceivingAction}>
                 <input type="hidden" name="purchaseOrderId" value={po.id} />

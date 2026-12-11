@@ -8,7 +8,10 @@ import { currentActor, domainErrorCode, domainFormState, errorQuery } from "@/li
 import { getDb } from "@/lib/db";
 import { formError, formValues, parseForm, type FormState } from "@/lib/form-state";
 import { MAX_PO_LINES } from "@/lib/inbound/po-limits";
-import { approveTransfer, cancelTransfer, createTransfer, receiveTransfer, requestTransfer, shipTransfer, type TransferReceiptInput } from "@/lib/inventory/transfers";
+import {
+  approveTransfer, approveTransferRequest, cancelTransfer, createTransfer, createTransferRequest, receiveTransfer, receiveTransferIntoGrn, requestTransfer, shipTransfer,
+  type TransferReceiptInput,
+} from "@/lib/inventory/transfers";
 import { getSession, hasWarehouseAccess } from "@/lib/rbac/guards";
 import { checkbox, isUuid, optionalText, uuid } from "@/lib/validation";
 
@@ -66,6 +69,65 @@ export async function createTransferAction(_previous: FormState, formData: FormD
   }
   revalidatePath(LIST);
   redirect(`${LIST}/${id}?notice=created`);
+}
+
+// ── requests from the receiving unit ─────────────────────────────────────────
+
+const requestSchema = z.object({ fromWarehouseId: uuid, toWarehouseId: uuid, notes: optionalText(1000) });
+
+export async function createTransferRequestAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const actor = await currentActor("inventory.transfer.manage");
+  const values = formValues(formData);
+  const parsed = parseForm(requestSchema, values);
+  if (!parsed.ok) return parsed.state;
+  const { lines, invalid } = parseLines(values);
+  if (invalid) return formError(values, "poLineInvalid", { lines: "invalidValue" });
+  if (lines.length === 0) return formError(values, "transferNeedsLines", { lines: "required" });
+
+  let id: string;
+  try {
+    id = (await createTransferRequest(actor, { ...parsed.data, lines })).id;
+  } catch (error) {
+    return domainFormState(values, error);
+  }
+  revalidatePath(LIST);
+  redirect(`${LIST}/${id}?notice=transferRequestSent`);
+}
+
+/** The sender maps every requested SKU (map_<requestLineId> = its own SKU code) and approves. */
+export async function approveTransferRequestAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const actor = await currentActor("inventory.count.approve");
+  const values = formValues(formData);
+  const id = values.id ?? "";
+  if (!isUuid(id)) return formError(values, "notFound");
+  const mapping = Object.entries(values)
+    .filter(([key]) => key.startsWith("map_") && isUuid(key.slice(4)))
+    .map(([key, value]) => ({ requestLineId: key.slice(4), skuCode: value.slice(0, 40) }));
+  const empty = mapping.filter((m) => !m.skuCode.trim());
+  if (empty.length > 0) return { status: "error", fieldErrors: Object.fromEntries(empty.map((m) => [`map_${m.requestLineId}`, "required"])), values };
+
+  try {
+    await approveTransferRequest(actor, id, mapping);
+  } catch (error) {
+    return domainFormState(values, error);
+  }
+  revalidatePath(LIST);
+  redirect(`${LIST}/${id}?notice=transferApproved`);
+}
+
+export async function receiveTransferIntoGrnAction(formData: FormData): Promise<void> {
+  const actor = await currentActor("inbound.receive");
+  const id = String(formData.get("id") ?? "");
+  if (!isUuid(id)) redirect(LIST);
+  let grnId: string;
+  try {
+    grnId = (await receiveTransferIntoGrn(actor, id)).grnId;
+  } catch (error) {
+    redirect(`${LIST}/${id}?${errorQuery(domainErrorCode(error))}`);
+  }
+  revalidatePath(LIST);
+  revalidatePath("/inbound/receiving");
+  redirect(`/inbound/receiving/${grnId}?notice=transferArrived`);
 }
 
 // ── transitions (plain forms with a hidden id) ───────────────────────────────

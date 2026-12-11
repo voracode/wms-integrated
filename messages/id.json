@@ -612,7 +612,13 @@
     "businessUnitAccentInvalid": "Warna aksen harus berbentuk #RRGGBB.",
     "businessUnitCurrencyInvalid": "Mata uang harus kode tiga huruf seperti USD.",
     "businessUnitDefaultInactive": "Unit usaha bawaan tidak bisa dinonaktifkan.",
-    "interUnitSkuMissing": "{sku} tidak ada di {unit}. Buat SKU dengan kode yang sama di {unit} sebelum mengirimnya ke sana."
+    "interUnitSkuMissing": "{sku} tidak ada di {unit}. Buat SKU dengan kode yang sama di {unit} sebelum mengirimnya ke sana.",
+    "unitMoveBlocked": "Ada yang berubah sejak pemeriksaan: pemindahan tidak bisa dilakukan lagi. Lihat rencana terbaru.",
+    "skuNotFound": "Tidak ada SKU {sku} di unit bisnis itu.",
+    "skuCopyCategory": "Kategori {category} hanya milik unit ini. Beri SKU kategori tingkat grup dulu, atau buat SKU di unit lain secara manual.",
+    "skuCopyExists": "{unit} sudah punya SKU {sku}. Tautkan keduanya saja.",
+    "transferRequestSameUnit": "Minta ke gudang unit bisnis lain. Di dalam unit sendiri, buat transfer biasa.",
+    "transferRequestUnmapped": "Pilih SKU Anda untuk {sku}."
   },
   "search": {
     "label": "Pencarian global",
@@ -677,7 +683,16 @@
     "lines": "{count, plural, one {# baris} other {# baris}}",
     "batchLine": "Batch {batch} · {qty} unit · {date}",
     "expiresIn": "{days, plural, =0 {Kedaluwarsa hari ini} one {# hari lagi} other {# hari lagi}}",
-    "expired": "Kedaluwarsa"
+    "expired": "Kedaluwarsa",
+    "units": {
+      "title": "Unit bisnis",
+      "description": "Angka milik tiap unit. Barang yang sedang dikirim antar unit tidak ada di rak siapa pun, jadi total grup menghitung setiap barang sekali.",
+      "unit": "Unit",
+      "inTransitOut": "Dalam perjalanan ke unit lain",
+      "interUnitSales": "Penjualan antar unit bulan ini",
+      "group": "Grup",
+      "eliminated": "internal, tidak dihitung"
+    }
   },
   "list": {
     "search": "Cari",
@@ -763,7 +778,13 @@
     "requisitionApproved": "Permintaan pembelian disetujui: ERP sudah diberi tahu.",
     "requisitionCancelled": "Permintaan pembelian dibatalkan.",
     "abcSaved": "Klasifikasi disimpan: {count, plural, one {# SKU diperbarui} other {# SKU diperbarui}}.",
-    "userUnlocked": "Akun dibuka kuncinya. Pengguna dapat mencoba masuk lagi."
+    "userUnlocked": "Akun dibuka kuncinya. Pengguna dapat mencoba masuk lagi.",
+    "unitMoved": "Dipindahkan ke unit bisnis baru.",
+    "skuCopied": "SKU dibuat di unit lain dan ditautkan.",
+    "skuLinked": "SKU ditautkan.",
+    "skuUnlinked": "Tautan dihapus.",
+    "transferRequestSent": "Permintaan dikirim ke unit lain. Unit itu memetakan SKU, menyetujui, lalu mengirim.",
+    "transferArrived": "Penerimaan barang dibuat: barang ada di dok, menunggu QC."
   },
   "fields": {
     "code": "Kode",
@@ -1070,7 +1091,19 @@
       "stocked": "Disimpan di sini",
       "stockedHint": "Hapus centang jika gudang ini tidak pernah menyimpan item."
     },
-    "brands": "Brand"
+    "brands": "Brand",
+    "units": {
+      "title": "Di unit bisnis lain",
+      "description": "Transfer dan permintaan antar unit mengubah SKU ini menjadi pasangannya di unit lain: tautan tersimpan lebih dulu, jika tidak ada, SKU dengan kode yang sama.",
+      "linked": "Tertaut",
+      "sameCode": "Kode sama",
+      "missing": "Tidak ada di unit ini",
+      "copy": "Salin ke {unit}",
+      "unlink": "Lepas tautan",
+      "link": "Tautkan",
+      "codePlaceholder": "Kode SKU mereka",
+      "codeLabel": "Kode SKU di {unit}"
+    }
   },
   "inbound": {
     "po": {
@@ -1121,7 +1154,30 @@
       "release": "Rilis",
       "close": "Tutup pesanan",
       "complete": "Lengkap",
-      "noReceipts": "Belum ada barang yang diterima untuk pesanan ini."
+      "noReceipts": "Belum ada barang yang diterima untuk pesanan ini.",
+      "print": "Cetak",
+      "document": {
+        "title": "Pesanan pembelian",
+        "back": "Kembali ke pesanan",
+        "print": "Cetak",
+        "draftNote": "Draf: rilis pesanan sebelum dikirim ke pemasok.",
+        "taxId": "NPWP {taxId}",
+        "date": "Tanggal {date}",
+        "expected": "Dikirim paling lambat {date}",
+        "supplier": "Pemasok",
+        "deliverTo": "Kirim ke",
+        "columns": {
+          "item": "Barang",
+          "qty": "Jumlah",
+          "unitPrice": "Harga satuan",
+          "amount": "Jumlah harga"
+        },
+        "total": "Total",
+        "terms": "Pembayaran {days} hari setelah faktur. Cantumkan nomor pesanan pada surat jalan dan faktur.",
+        "notes": "Catatan: {notes}",
+        "approvedBy": "Disetujui oleh",
+        "acceptedBy": "Diterima oleh pemasok"
+      }
     },
     "receiving": {
       "title": "Penerimaan",
@@ -1175,7 +1231,8 @@
       "nothingCounted": "Belum ada yang dihitung. Pindai barang pertama.",
       "removeLine": "Hapus baris",
       "removeSerial": "Hapus nomor seri",
-      "expectedTitle": "Masih diharapkan pada pesanan"
+      "expectedTitle": "Masih diharapkan pada pesanan",
+      "transfer": "Transfer antar unit"
     },
     "qc": {
       "title": "Kontrol kualitas",
@@ -1449,7 +1506,28 @@
         "shippedBy": "Dikirim oleh (nama dan tanda tangan)",
         "receivedBy": "Diterima oleh (nama dan tanda tangan)",
         "signHint": "Tanggal dan jam"
-      }
+      },
+      "requestNew": "Minta dari unit lain",
+      "requestDescription": "Minta barang dari unit bisnis lain, dikirim ke {warehouse}. Pakai SKU Anda sendiri; unit lain mencocokkannya dengan SKU mereka.",
+      "requestSend": "Kirim permintaan",
+      "requestSource": "Minta ke gudang",
+      "chooseSource": "Pilih gudang unit lain",
+      "requestSourceHint": "Unit lain menyetujui, mengirim, dan menagih sebesar biaya ditambah markup-nya.",
+      "requestLinesHint": "SKU Anda sendiri dan jumlah yang dibutuhkan. Angka yang tampil adalah stok Anda saat ini.",
+      "selectWarehouseRequest": "Pilih gudang Anda di bilah atas dulu: barang dikirim ke sana.",
+      "grnLink": "Diterima lewat penerimaan barang",
+      "requestTitle": "Diminta oleh {unit}",
+      "requestHintOpen": "Cocokkan setiap SKU yang diminta dengan SKU {unit}. Pemetaan disimpan, jadi permintaan berikutnya terisi otomatis.",
+      "requestHintDone": "Yang diminta unit penerima, dalam SKU mereka sendiri.",
+      "mapAndApprove": "Petakan dan setujui",
+      "theirSku": "SKU mereka ({unit})",
+      "yourSku": "SKU Anda ({unit})",
+      "mappedByLink": "Dari tautan tersimpan",
+      "mappedByCode": "Kode sama",
+      "mapHint": "Ketik kode SKU Anda",
+      "viaGrnTitle": "Terima dengan kontrol kualitas",
+      "viaGrnHint": "Catat barang di dok penerimaan sebagai penerimaan barang dari {unit}, lalu periksa di QC dan putaway seperti pembelian.",
+      "viaGrn": "Terima lewat penerimaan barang"
     },
     "counts": {
       "title": "Cycle count",
@@ -2260,7 +2338,8 @@
         "empty": "Belum ada sinkronisasi yang tercatat",
         "resource": "Sumber daya",
         "lastSynced": "Terakhir disinkronkan",
-        "lastStatus": "Hasil terakhir"
+        "lastStatus": "Hasil terakhir",
+        "unit": "Unit"
       }
     },
     "deliveries": {
@@ -3252,6 +3331,64 @@
       "suppliers": "Pemasok",
       "channels": "Kanal",
       "brands": "Brand"
+    },
+    "move": {
+      "open": "Pindah data",
+      "title": "Pindah data antar unit",
+      "description": "Semua data dimulai di Vorakai. Pindahkan gudang, SKU, dan pemasok ke unit pemiliknya.",
+      "kindLabel": "Yang dipindahkan",
+      "kinds": {
+        "warehouse": "Gudang",
+        "sku": "SKU",
+        "supplier": "Pemasok"
+      },
+      "rules": {
+        "warehouse": {
+          "title": "Pindah gudang",
+          "text": "SKU yang disimpan di gudang ini ikut pindah, jadi SKU itu tidak boleh punya stok di gudang lain. Tidak boleh ada dokumen terbuka di gudang: pesanan, penerimaan, transfer, stock opname, retur."
+        },
+        "sku": {
+          "title": "Pindah SKU",
+          "text": "Hanya SKU tanpa stok: stok pindah bersama gudangnya atau lewat transfer antar unit. Tautan pemasok dan listing kanal tertinggal; merek ikut berdasarkan nama."
+        },
+        "supplier": {
+          "title": "Pindah pemasok",
+          "text": "Hanya jika tidak ada PO, penerimaan, atau permintaan pembelian yang terbuka dengannya. Pemasok yang dipakai beberapa unit sebaiknya dibuat ulang di tiap unit."
+        }
+      },
+      "fromUnit": "Dari unit",
+      "toUnit": "Ke unit",
+      "item": {
+        "warehouse": "Gudang",
+        "sku": "Kode SKU",
+        "supplier": "Pemasok"
+      },
+      "skuCodePlaceholder": "mis. GRO-RIC-25",
+      "choose": "Pilih…",
+      "check": "Periksa",
+      "nothingInUnit": "Unit ini belum punya.",
+      "skuNotFound": "Tidak ada SKU {code} di unit ini.",
+      "blocked": "Pemindahan ini belum bisa dilakukan:",
+      "ready": "Siap dipindahkan. Yang akan terjadi:",
+      "blockers": {
+        "sameUnit": "Sudah milik unit itu.",
+        "targetInactive": "Unit tujuan tidak aktif.",
+        "openDocuments": "{count, plural, other {# dokumen}} masih terbuka. Selesaikan atau batalkan dulu.",
+        "skuStockedElsewhere": "{sku} juga punya stok di {warehouse}. Transfer keluar dulu.",
+        "skuHasStock": "SKU punya stok di {warehouses}. Pindahkan gudangnya, atau kirim stoknya dengan transfer antar unit.",
+        "codeTaken": "Unit tujuan sudah memakai kode {code}.",
+        "barcodeTaken": "Unit tujuan sudah memakai barcode {barcode}.",
+        "categoryOfOtherUnit": "{sku} ada di kategori {category}, milik unit lain."
+      },
+      "plan": {
+        "skus": "{count, plural, =0 {Tidak ada SKU} other {# SKU}} pindah unit",
+        "brandsCreated": "Merek yang dibuat di unit tujuan",
+        "dropped": "Dilepas (milik unit lama)",
+        "droppedValues": "{suppliers} tautan pemasok · {listings} listing kanal · {settings} pengaturan gudang",
+        "usersGranted": "Pengguna yang mendapat akses ke {unit}"
+      },
+      "historyStays": "Riwayat tetap seperti adanya: buku besar stok, jurnal, dan dokumen yang sudah ditutup tetap pada unitnya.",
+      "confirm": "Pindahkan ke {unit}"
     }
   },
   "interUnitReport": {

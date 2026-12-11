@@ -48,6 +48,7 @@ export default async function GoodsReceiptPage({ params, searchParams }: Props) 
       supplier: { select: { name: true } },
       warehouse: { select: { code: true, name: true } },
       purchaseOrder: { select: { id: true, poNumber: true } },
+      stockTransfer: { select: { id: true, transferNumber: true } },
       receivingBin: { select: { code: true } },
       receivedBy: { select: { name: true } },
       lines: {
@@ -135,9 +136,13 @@ export default async function GoodsReceiptPage({ params, searchParams }: Props) 
 
       <dl className="grid gap-x-8 gap-y-3 rounded-xl border bg-card p-5 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <dt className="text-xs text-muted-foreground">{t("po")}</dt>
+          <dt className="text-xs text-muted-foreground">{grn.stockTransfer ? t("transfer") : t("po")}</dt>
           <dd className="mt-0.5 text-sm font-medium">
-            {grn.purchaseOrder ? (
+            {grn.stockTransfer ? (
+              <Link href={`/inventory/transfers/${grn.stockTransfer.id}`} className="font-mono text-primary hover:underline">
+                {grn.stockTransfer.transferNumber}
+              </Link>
+            ) : grn.purchaseOrder ? (
               <Link href={`/inbound/purchase-orders/${grn.purchaseOrder.id}`} className="font-mono text-primary hover:underline">
                 {grn.purchaseOrder.poNumber}
               </Link>

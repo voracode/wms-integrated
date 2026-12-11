@@ -612,7 +612,13 @@
     "businessUnitAccentInvalid": "A cor de destaque deve ter a forma #RRGGBB.",
     "businessUnitCurrencyInvalid": "A moeda deve ser um código de três letras como USD.",
     "businessUnitDefaultInactive": "A unidade de negócio predefinida não pode ser desativada.",
-    "interUnitSkuMissing": "{sku} não existe em {unit}. Crie um SKU com o mesmo código em {unit} antes de o enviar para lá."
+    "interUnitSkuMissing": "{sku} não existe em {unit}. Crie um SKU com o mesmo código em {unit} antes de o enviar para lá.",
+    "unitMoveBlocked": "Algo mudou desde a verificação: a transferência de unidade já não é possível. Veja o plano atualizado.",
+    "skuNotFound": "Não existe o SKU {sku} nessa unidade de negócio.",
+    "skuCopyCategory": "A categoria {category} pertence só a esta unidade. Dê primeiro ao SKU uma categoria do grupo, ou crie o SKU na outra unidade manualmente.",
+    "skuCopyExists": "{unit} já tem um SKU {sku}. Ligue os dois em vez disso.",
+    "transferRequestSameUnit": "Peça a um armazém de outra unidade de negócio. Dentro da sua unidade, crie uma transferência normal.",
+    "transferRequestUnmapped": "Escolha o seu SKU para {sku}."
   },
   "search": {
     "label": "Pesquisa global",
@@ -677,7 +683,16 @@
     "lines": "{count, plural, one {# linha} other {# linhas}}",
     "batchLine": "Lote {batch} · {qty} unidades · {date}",
     "expiresIn": "{days, plural, =0 {Expira hoje} one {Falta # dia} other {Faltam # dias}}",
-    "expired": "Expirado"
+    "expired": "Expirado",
+    "units": {
+      "title": "Unidades de negócio",
+      "description": "Os números próprios de cada unidade. A mercadoria a caminho entre unidades não está na prateleira de ninguém, por isso o total do grupo conta cada artigo uma vez.",
+      "unit": "Unidade",
+      "inTransitOut": "A caminho de outras unidades",
+      "interUnitSales": "Vendas entre unidades este mês",
+      "group": "Grupo",
+      "eliminated": "interno, não contado"
+    }
   },
   "list": {
     "search": "Pesquisar",
@@ -763,7 +778,13 @@
     "requisitionApproved": "Requisição aprovada: o ERP foi notificado.",
     "requisitionCancelled": "Requisição cancelada.",
     "abcSaved": "Classificação guardada: {count, plural, one {# SKU atualizado} other {# SKU atualizados}}.",
-    "userUnlocked": "Conta desbloqueada. O utilizador já pode tentar iniciar sessão."
+    "userUnlocked": "Conta desbloqueada. O utilizador já pode tentar iniciar sessão.",
+    "unitMoved": "Movido para a nova unidade de negócio.",
+    "skuCopied": "SKU criado na outra unidade e ligado.",
+    "skuLinked": "SKUs ligados.",
+    "skuUnlinked": "Ligação removida.",
+    "transferRequestSent": "Pedido enviado à outra unidade. Ela associa os SKUs, aprova e envia.",
+    "transferArrived": "Receção criada: a mercadoria está no cais, à espera do controlo de qualidade."
   },
   "fields": {
     "code": "Código",
@@ -1070,7 +1091,19 @@
       "stocked": "Armazenado aqui",
       "stockedHint": "Desassinale se este armazém nunca guarda o artigo."
     },
-    "brands": "Marcas"
+    "brands": "Marcas",
+    "units": {
+      "title": "Noutras unidades de negócio",
+      "description": "As transferências e pedidos entre unidades transformam este SKU no seu par da outra unidade: primeiro uma ligação guardada, senão o SKU com o mesmo código.",
+      "linked": "Ligado",
+      "sameCode": "Mesmo código",
+      "missing": "Não existe nesta unidade",
+      "copy": "Copiar para {unit}",
+      "unlink": "Desligar",
+      "link": "Ligar",
+      "codePlaceholder": "Código do SKU deles",
+      "codeLabel": "Código do SKU em {unit}"
+    }
   },
   "inbound": {
     "po": {
@@ -1121,7 +1154,30 @@
       "release": "Libertar",
       "close": "Fechar ordem",
       "complete": "Completa",
-      "noReceipts": "Ainda não foi recebido nada desta ordem."
+      "noReceipts": "Ainda não foi recebido nada desta ordem.",
+      "print": "Imprimir",
+      "document": {
+        "title": "Nota de encomenda",
+        "back": "Voltar à encomenda",
+        "print": "Imprimir",
+        "draftNote": "Rascunho: liberte a encomenda antes de a enviar ao fornecedor.",
+        "taxId": "NIF {taxId}",
+        "date": "Data {date}",
+        "expected": "Entrega até {date}",
+        "supplier": "Fornecedor",
+        "deliverTo": "Entregar em",
+        "columns": {
+          "item": "Artigo",
+          "qty": "Quantidade",
+          "unitPrice": "Preço unitário",
+          "amount": "Valor"
+        },
+        "total": "Total",
+        "terms": "Pagamento a {days} dias após a fatura. Indique o número da encomenda na guia de remessa e na fatura.",
+        "notes": "Notas: {notes}",
+        "approvedBy": "Aprovado por",
+        "acceptedBy": "Aceite pelo fornecedor"
+      }
     },
     "receiving": {
       "title": "Receção",
@@ -1175,7 +1231,8 @@
       "nothingCounted": "Ainda nada contado. Leia o primeiro artigo.",
       "removeLine": "Remover linha",
       "removeSerial": "Remover série",
-      "expectedTitle": "Ainda esperado na ordem"
+      "expectedTitle": "Ainda esperado na ordem",
+      "transfer": "Transferência entre unidades"
     },
     "qc": {
       "title": "Controlo de qualidade",
@@ -1449,7 +1506,28 @@
         "shippedBy": "Enviado por (nome e assinatura)",
         "receivedBy": "Recebido por (nome e assinatura)",
         "signHint": "Data e hora"
-      }
+      },
+      "requestNew": "Pedir a outra unidade",
+      "requestDescription": "Peça mercadoria a outra unidade de negócio, entregue em {warehouse}. Use os seus próprios SKUs; a outra unidade associa-os aos dela.",
+      "requestSend": "Enviar pedido",
+      "requestSource": "Pedir ao armazém",
+      "chooseSource": "Escolha um armazém de outra unidade",
+      "requestSourceHint": "A outra unidade aprova, envia e fatura ao custo mais a sua margem.",
+      "requestLinesHint": "Os seus próprios SKUs e as quantidades de que precisa. O número mostrado é o seu stock atual.",
+      "selectWarehouseRequest": "Escolha primeiro o seu armazém na barra superior: a mercadoria é entregue aí.",
+      "grnLink": "Recebido por receção de mercadoria",
+      "requestTitle": "Pedido por {unit}",
+      "requestHintOpen": "Associe cada SKU pedido a um SKU de {unit}. A associação fica guardada, por isso o próximo pedido preenche-se sozinho.",
+      "requestHintDone": "O que a unidade recetora pediu, nos seus próprios SKUs.",
+      "mapAndApprove": "Associar e aprovar",
+      "theirSku": "SKU deles ({unit})",
+      "yourSku": "O seu SKU ({unit})",
+      "mappedByLink": "De uma ligação guardada",
+      "mappedByCode": "Mesmo código",
+      "mapHint": "Escreva o código do seu SKU",
+      "viaGrnTitle": "Receber com controlo de qualidade",
+      "viaGrnHint": "Registe a mercadoria no cais de receção como receção de {unit}, depois verifique-a no controlo de qualidade e arrume-a como numa compra.",
+      "viaGrn": "Receber por receção de mercadoria"
     },
     "counts": {
       "title": "Contagens cíclicas",
@@ -2260,7 +2338,8 @@
         "empty": "Ainda não há sincronização registada",
         "resource": "Recurso",
         "lastSynced": "Última sincronização",
-        "lastStatus": "Último resultado"
+        "lastStatus": "Último resultado",
+        "unit": "Unidade"
       }
     },
     "deliveries": {
@@ -3252,6 +3331,64 @@
       "suppliers": "Fornecedores",
       "channels": "Canais",
       "brands": "Marcas"
+    },
+    "move": {
+      "open": "Mover dados",
+      "title": "Mover dados entre unidades",
+      "description": "Tudo começou na Vorakai. Mova armazéns, SKUs e fornecedores para a unidade a que pertencem.",
+      "kindLabel": "O que mover",
+      "kinds": {
+        "warehouse": "Armazém",
+        "sku": "SKU",
+        "supplier": "Fornecedor"
+      },
+      "rules": {
+        "warehouse": {
+          "title": "Mover um armazém",
+          "text": "Os SKUs nele guardados mudam com ele, por isso não podem ter stock noutro lado. Nada pode estar em aberto no armazém: encomendas, receções, transferências, contagens, devoluções."
+        },
+        "sku": {
+          "title": "Mover um SKU",
+          "text": "Só um SKU sem stock: o stock muda com o seu armazém ou por transferência entre unidades. As ligações a fornecedores e os anúncios nos canais ficam; a marca acompanha pelo nome."
+        },
+        "supplier": {
+          "title": "Mover um fornecedor",
+          "text": "Só quando não há encomenda, receção ou requisição em aberto com ele. Um fornecedor usado por várias unidades deve ser criado de novo em cada uma."
+        }
+      },
+      "fromUnit": "Da unidade",
+      "toUnit": "Para a unidade",
+      "item": {
+        "warehouse": "Armazém",
+        "sku": "Código do SKU",
+        "supplier": "Fornecedor"
+      },
+      "skuCodePlaceholder": "ex. GRO-RIC-25",
+      "choose": "Escolher…",
+      "check": "Verificar",
+      "nothingInUnit": "Esta unidade não tem nenhum.",
+      "skuNotFound": "Não há SKU {code} nesta unidade.",
+      "blocked": "Esta mudança ainda não é possível:",
+      "ready": "Pronto a mover. Eis o que vai acontecer:",
+      "blockers": {
+        "sameUnit": "Já pertence a essa unidade.",
+        "targetInactive": "A unidade de destino está inativa.",
+        "openDocuments": "{count, plural, one {# documento está} other {# documentos estão}} ainda em aberto. Conclua-os ou cancele-os primeiro.",
+        "skuStockedElsewhere": "{sku} também tem stock em {warehouse}. Transfira-o primeiro.",
+        "skuHasStock": "O SKU tem stock em {warehouses}. Mova o armazém, ou envie o stock por transferência entre unidades.",
+        "codeTaken": "A unidade de destino já usa o código {code}.",
+        "barcodeTaken": "A unidade de destino já usa o código de barras {barcode}.",
+        "categoryOfOtherUnit": "{sku} está na categoria {category}, que pertence a outra unidade."
+      },
+      "plan": {
+        "skus": "{count, plural, =0 {Nenhum SKU muda} one {# SKU muda} other {# SKUs mudam}} de unidade",
+        "brandsCreated": "Marcas criadas na unidade de destino",
+        "dropped": "Removidos (pertencem à unidade antiga)",
+        "droppedValues": "{suppliers} ligações a fornecedores · {listings} anúncios nos canais · {settings} definições de armazém",
+        "usersGranted": "Utilizadores que recebem acesso a {unit}"
+      },
+      "historyStays": "O histórico fica como aconteceu: o razão de stock, os lançamentos e os documentos fechados mantêm a sua unidade.",
+      "confirm": "Mover para {unit}"
     }
   },
   "interUnitReport": {

@@ -3,7 +3,7 @@ import "server-only";
 import type { OrderPriority, SalesOrderStatus } from "@/generated/prisma/client";
 
 import { getDb } from "./db";
-import { DEFAULT_SLA_AT_RISK_MS, todayInDili } from "./datetime";
+import { DEFAULT_SLA_AT_RISK_MS, startOfDiliDay, toDiliDateKey, todayInDili } from "./datetime";
 
 export const OPEN_ORDER_STATUSES: SalesOrderStatus[] = [
   "PENDING", "ALLOCATED", "PARTIALLY_ALLOCATED", "BACKORDER", "PICKING", "PICKED", "PACKING", "PACKED",
@@ -176,4 +176,93 @@ async function loadExpiry(warehouseIds: string[], now: Date): Promise<NonNullabl
         : [],
     ),
   };
+}
+
+// ── group mode: one row per business unit ────────────────────────────────────
+
+export interface UnitRow {
+  unit: { id: string; code: string; name: string; logoUrl: string | null; accentColor: string | null };
+  /** Stock value on the unit's own shelves (goods on the way between units are on nobody's). */
+  stockValue: string | null;
+  openOrders: number | null;
+  openPurchaseOrders: number | null;
+  /** Inter-unit sales this month at transfer price: internal, so left out of the group's figures. */
+  interUnitSales: string | null;
+  /** Goods shipped to another unit and not yet received there, at transfer price. */
+  inTransitOut: string | null;
+}
+
+/**
+ * The units side by side, for the group dashboard. Each figure is the unit's own; adding up the stock values gives the
+ * group's stock exactly once, because a transfer between units leaves the sender before it reaches the receiver.
+ */
+export async function getUnitBreakdown(warehouseIds: string[], access: DashboardAccess, now: Date = new Date()): Promise<UnitRow[]> {
+  const db = getDb();
+  const warehouses = await db.warehouse.findMany({
+    where: { id: { in: warehouseIds } },
+    select: { id: true, businessUnit: { select: { id: true, code: true, name: true, logoUrl: true, accentColor: true } } },
+  });
+  const units = new Map<string, UnitRow["unit"]>();
+  for (const w of warehouses) units.set(w.businessUnit.id, w.businessUnit);
+  const unitOf = new Map(warehouses.map((w) => [w.id, w.businessUnit.id]));
+  const inScope = { in: warehouseIds };
+  const monthStart = startOfDiliDay(`${toDiliDateKey(now).slice(0, 7)}-01T00:00:00+09:00`);
+
+  const [values, orders, pos, sold, transit] = await Promise.all([
+    access.stockValue ? db.inventoryValuation.groupBy({ by: ["warehouseId"], where: { warehouseId: inScope }, _sum: { totalValue: true } }) : null,
+    access.orders ? db.salesOrder.groupBy({ by: ["warehouseId"], where: { warehouseId: inScope, status: { in: OPEN_ORDER_STATUSES } }, _count: { _all: true } }) : null,
+    access.inbound
+      ? db.purchaseOrder.groupBy({ by: ["warehouseId"], where: { warehouseId: inScope, status: { in: ["EXPECTED", "PARTIALLY_RECEIVED"] } }, _count: { _all: true } })
+      : null,
+    access.stockValue
+      ? db.stockTransferLine.groupBy({
+          by: ["transferId"],
+          where: { transfer: { kind: "INTER_UNIT", fromWarehouseId: inScope, shippedAt: { gte: monthStart } } },
+          _sum: { lineValue: true },
+        })
+      : null,
+    access.stockValue
+      ? db.stockTransfer.findMany({
+          where: { kind: "INTER_UNIT", fromWarehouseId: inScope, status: { in: ["IN_TRANSIT", "PARTIALLY_RECEIVED"] } },
+          select: { fromWarehouseId: true, lines: { select: { lineValue: true, qtyShipped: true, qtyReceived: true } } },
+        })
+      : null,
+  ]);
+  const soldTransfers = sold
+    ? await db.stockTransfer.findMany({ where: { id: { in: sold.map((s) => s.transferId) } }, select: { id: true, fromWarehouseId: true } })
+    : [];
+
+  const add = (map: Map<string, number>, warehouseId: string, value: number) => {
+    const unit = unitOf.get(warehouseId);
+    if (unit) map.set(unit, (map.get(unit) ?? 0) + value);
+  };
+  const stock = new Map<string, number>();
+  for (const v of values ?? []) add(stock, v.warehouseId, v._sum.totalValue?.toNumber() ?? 0);
+  const orderCount = new Map<string, number>();
+  for (const o of orders ?? []) add(orderCount, o.warehouseId, o._count._all);
+  const poCount = new Map<string, number>();
+  for (const p of pos ?? []) add(poCount, p.warehouseId, p._count._all);
+  const sales = new Map<string, number>();
+  for (const s of sold ?? []) {
+    const from = soldTransfers.find((t) => t.id === s.transferId)?.fromWarehouseId;
+    if (from) add(sales, from, s._sum.lineValue?.toNumber() ?? 0);
+  }
+  const outbound = new Map<string, number>();
+  for (const t of transit ?? []) {
+    // Only what has not arrived yet, pro rata on the line's value.
+    const open = t.lines.reduce((sum, l) => (l.lineValue && l.qtyShipped.gt(0) ? sum + l.lineValue.toNumber() * (1 - l.qtyReceived.div(l.qtyShipped).toNumber()) : sum), 0);
+    add(outbound, t.fromWarehouseId, open);
+  }
+
+  const money = (map: Map<string, number>, id: string, allowed: boolean) => (allowed ? (map.get(id) ?? 0).toFixed(2) : null);
+  return [...units.values()]
+    .sort((a, b) => a.code.localeCompare(b.code))
+    .map((unit) => ({
+      unit,
+      stockValue: money(stock, unit.id, access.stockValue),
+      openOrders: access.orders ? (orderCount.get(unit.id) ?? 0) : null,
+      openPurchaseOrders: access.inbound ? (poCount.get(unit.id) ?? 0) : null,
+      interUnitSales: money(sales, unit.id, access.stockValue),
+      inTransitOut: money(outbound, unit.id, access.stockValue),
+    }));
 }

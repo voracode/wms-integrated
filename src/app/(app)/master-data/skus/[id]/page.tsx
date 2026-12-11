@@ -10,13 +10,15 @@ import { getDb } from "@/lib/db";
 import { formatQuantity } from "@/lib/format";
 import { requirePermission } from "@/lib/rbac/guards";
 import { can } from "@/lib/rbac/permissions";
+import { skuAcrossUnits } from "@/lib/master-data/sku-units";
 import { isUuid } from "@/lib/validation";
-import { requireVisibleUnit } from "@/lib/unit-context";
+import { requireVisibleUnit, visibleUnitIds } from "@/lib/unit-context";
 import { getUserWarehousesOfUnit } from "@/lib/warehouse-context";
 
 import { updateSkuAction } from "../actions";
 import { SkuForm } from "../sku-form";
 import { BarcodesCard, SuppliersCard, WarehouseSettingsCard } from "../sku-extras";
+import { UnitLinksCard } from "../unit-links-card";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -48,11 +50,12 @@ export default async function SkuPage({ params, searchParams }: Props) {
   const warehouseIds = warehouses.map((w) => w.id);
   const ofUnit = { OR: [{ businessUnitId: null }, { businessUnitId: sku.businessUnitId }] };
 
-  const [categories, availableSuppliers, settings, stock] = await Promise.all([
+  const [categories, availableSuppliers, settings, stock, otherUnits] = await Promise.all([
     db.skuCategory.findMany({ where: { AND: [ofUnit, { OR: [{ isActive: true }, { id: sku.categoryId }] }] }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }),
     db.supplier.findMany({ where: { isActive: true, businessUnitId: sku.businessUnitId, id: { notIn: linkedIds } }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true } }),
     db.skuWarehouseSetting.findMany({ where: { skuId: id, warehouseId: { in: warehouseIds } } }),
     db.stockBalance.groupBy({ by: ["warehouseId", "status"], where: { skuId: id, warehouseId: { in: warehouseIds } }, _sum: { qtyOnHand: true } }),
+    visibleUnitIds().then((ids) => skuAcrossUnits(id, ids)),
   ]);
 
   // Pick-face choices: every active pick-face bin, plus whichever bin is already chosen
@@ -120,6 +123,7 @@ export default async function SkuPage({ params, searchParams }: Props) {
         }))}
       />
       <WarehouseSettingsCard skuId={sku.id} rows={rows} canManage={canManage} />
+      <UnitLinksCard skuId={sku.id} rows={otherUnits} canManage={canManage} />
     </div>
   );
 }

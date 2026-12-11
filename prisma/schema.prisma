@@ -498,8 +498,9 @@ model BusinessUnit {
   apiKeys          ApiKey[]
   webhookEndpoints WebhookEndpoint[]
   userAccess       UserBusinessUnit[]
-  transfersOut     StockTransfer[]    @relation("TransferFromUnit")
-  transfersIn      StockTransfer[]    @relation("TransferToUnit")
+  syncStates       IntegrationSyncState[]
+  transfersOut     StockTransfer[]        @relation("TransferFromUnit")
+  transfersIn      StockTransfer[]        @relation("TransferToUnit")
   journalEntries   JournalEntry[]
 
   @@map("business_units")
@@ -858,8 +859,11 @@ model Sku {
   poLines           PurchaseOrderLine[]
   goodsReceiptLines GoodsReceiptLine[]
   putawayTasks      PutawayTask[]
-  transferLines     StockTransferLine[]       @relation("TransferLineSku")
-  transferLinesIn   StockTransferLine[]       @relation("TransferLineToSku")
+  transferLines     StockTransferLine[]        @relation("TransferLineSku")
+  transferLinesIn   StockTransferLine[]        @relation("TransferLineToSku")
+  transferRequests  StockTransferRequestLine[]
+  unitLinks         SkuUnitLink[]              @relation("SkuUnitLinkFrom")
+  unitLinkedBy      SkuUnitLink[]              @relation("SkuUnitLinkTo")
   countLines        StockCountLine[]
   requisitionLines  PurchaseRequisitionLine[]
   salesOrderLines   SalesOrderLine[]
@@ -1245,6 +1249,10 @@ model GoodsReceipt {
   receivingBin  Bin?           @relation("GrnReceivingBin", fields: [receivingBinId], references: [id], onDelete: SetNull)
   receivedBy    User?          @relation("GrnReceivedBy", fields: [receivedById], references: [id], onDelete: SetNull)
 
+  /// Inter-unit transfer received through this GRN (QC and putaway like a purchase); the sender is the supplier.
+  stockTransferId String?        @unique @db.Uuid
+  stockTransfer   StockTransfer? @relation(fields: [stockTransferId], references: [id], onDelete: SetNull)
+
   lines GoodsReceiptLine[]
 
   @@index([warehouseId, status])
@@ -1488,27 +1496,29 @@ model InventoryValuation {
 // ════════════════════════════════════════════════════════════════════════════
 
 model StockTransfer {
-  id                 String         @id @default(uuid(7)) @db.Uuid
-  transferNumber     String         @unique
-  fromWarehouseId    String         @db.Uuid
-  toWarehouseId      String         @db.Uuid
+  id                  String         @id @default(uuid(7)) @db.Uuid
+  transferNumber      String         @unique
+  fromWarehouseId     String         @db.Uuid
+  toWarehouseId       String         @db.Uuid
   /// INTERNAL: between warehouses of one unit, at cost. INTER_UNIT: a sale from one unit to another, priced at cost plus
   /// markupPercent (taken from finance.interunit.markup_percent when the transfer is created).
-  kind               TransferKind   @default(INTERNAL)
+  kind                TransferKind   @default(INTERNAL)
   /// Units of the two warehouses, filled by a trigger from the warehouses.
-  fromBusinessUnitId String         @default(dbgenerated("wms_default_business_unit_id()")) @db.Uuid
-  toBusinessUnitId   String         @default(dbgenerated("wms_default_business_unit_id()")) @db.Uuid
-  markupPercent      Decimal        @default(0) @db.Decimal(7, 3)
-  status             TransferStatus @default(DRAFT)
-  requestedAt        DateTime?
-  approvedAt         DateTime?
-  shippedAt          DateTime?
-  receivedAt         DateTime?
-  notes              String?
-  createdById        String?        @db.Uuid
-  approvedById       String?        @db.Uuid
-  createdAt          DateTime       @default(now())
-  updatedAt          DateTime       @updatedAt
+  fromBusinessUnitId  String         @default(dbgenerated("wms_default_business_unit_id()")) @db.Uuid
+  toBusinessUnitId    String         @default(dbgenerated("wms_default_business_unit_id()")) @db.Uuid
+  markupPercent       Decimal        @default(0) @db.Decimal(7, 3)
+  /// Inter-unit: asked for by the receiving unit (with its own SKUs) rather than sent by the seller.
+  requestedByReceiver Boolean        @default(false)
+  status              TransferStatus @default(DRAFT)
+  requestedAt         DateTime?
+  approvedAt          DateTime?
+  shippedAt           DateTime?
+  receivedAt          DateTime?
+  notes               String?
+  createdById         String?        @db.Uuid
+  approvedById        String?        @db.Uuid
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
 
   fromWarehouse    Warehouse    @relation("TransferFrom", fields: [fromWarehouseId], references: [id])
   toWarehouse      Warehouse    @relation("TransferTo", fields: [toWarehouseId], references: [id])
@@ -1517,7 +1527,10 @@ model StockTransfer {
   createdBy        User?        @relation("TransferCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   approvedBy       User?        @relation("TransferApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
 
-  lines StockTransferLine[]
+  lines        StockTransferLine[]
+  /// What the receiving unit asked for, in its own SKUs (requestedByReceiver); turned into lines when approved.
+  requestLines StockTransferRequestLine[]
+  goodsReceipt GoodsReceipt?
 
   @@index([fromWarehouseId, status])
   @@index([toWarehouseId, status])
@@ -2308,18 +2321,60 @@ model IdempotencyLog {
 }
 
 /// Cursor / checkpoint per integration resource (e.g. ERP SKU sync).
-model IntegrationSyncState {
-  id           String            @id @default(uuid(7)) @db.Uuid
-  system       IntegrationSystem
-  resource     String
-  cursor       String?
-  lastSyncedAt DateTime?
-  lastStatus   String?
-  lastError    String?
-  updatedAt    DateTime          @updatedAt
+/// A line of an inter-unit request, in the receiving unit's own SKU. The sending unit maps it to one of its SKUs when it
+/// approves (the mapping is kept as a SkuUnitLink, so the next request resolves by itself).
+model StockTransferRequestLine {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  transferId String   @db.Uuid
+  lineNo     Int
+  skuId      String   @db.Uuid
+  qty        Decimal  @db.Decimal(14, 3)
+  createdAt  DateTime @default(now())
 
-  @@unique([system, resource])
+  transfer StockTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  sku      Sku           @relation(fields: [skuId], references: [id])
+
+  @@unique([transferId, lineNo])
+  @@index([skuId])
+  @@map("stock_transfer_request_lines")
+}
+
+model IntegrationSyncState {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  /// Each unit is its own company with its own accounting connection, so each keeps its own sync cursor.
+  businessUnitId String            @default(dbgenerated("wms_default_business_unit_id()")) @db.Uuid
+  system         IntegrationSystem
+  resource       String
+  cursor         String?
+  lastSyncedAt   DateTime?
+  lastStatus     String?
+  lastError      String?
+  updatedAt      DateTime          @updatedAt
+
+  businessUnit BusinessUnit @relation(fields: [businessUnitId], references: [id])
+
+  @@unique([businessUnitId, system, resource])
   @@map("integration_sync_states")
+}
+
+/// The same article in two business units: SKU `skuId` is known in `linkedBusinessUnitId` as `linkedSkuId`. Stored in
+/// both directions (one row per side). Inter-unit transfers use it to turn one unit's SKU into the other's; without a
+/// link they fall back to the SKU with the same code.
+model SkuUnitLink {
+  id                   String   @id @default(uuid(7)) @db.Uuid
+  skuId                String   @db.Uuid
+  linkedSkuId          String   @db.Uuid
+  /// The linked SKU's unit, filled by a trigger: one partner per unit.
+  linkedBusinessUnitId String   @default(dbgenerated("wms_default_business_unit_id()")) @db.Uuid
+  createdById          String?  @db.Uuid
+  createdAt            DateTime @default(now())
+
+  sku       Sku @relation("SkuUnitLinkFrom", fields: [skuId], references: [id], onDelete: Cascade)
+  linkedSku Sku @relation("SkuUnitLinkTo", fields: [linkedSkuId], references: [id], onDelete: Cascade)
+
+  @@unique([skuId, linkedBusinessUnitId])
+  @@index([linkedSkuId])
+  @@map("sku_unit_links")
 }
 
 // ════════════════════════════════════════════════════════════════════════════
