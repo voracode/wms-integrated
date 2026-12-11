@@ -2743,7 +2743,7 @@
       "eventsDescription": "Pilih peristiwa yang diterima endpoint ini.",
       "events": "Peristiwa",
       "allEvents": "Semua peristiwa",
-      "allEventsHint": "Terima setiap peristiwa, termasuk yang ditambahkan di masa depan, kecuali replenishment.shipped (memuat biaya: centang untuk menerimanya)."
+      "allEventsHint": "Terima setiap peristiwa, termasuk yang ditambahkan di masa depan, kecuali journal.created dan replenishment.shipped (memuat biaya dan jurnal: centang di bawah untuk ikut menerimanya)."
     },
     "headers": {
       "legend": "Header tambahan (opsional)",

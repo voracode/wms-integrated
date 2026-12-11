@@ -140,6 +140,18 @@ describe("outbox → deliveries", () => {
     for (const e of [subscribed, wildcard, other, off]) await db.webhookEndpoint.update({ where: { id: e.id }, data: { isActive: false, disabledAt: new Date() } });
   });
 
+  it("sends journals and shop costs only to endpoints that name them, never through the wildcard", async () => {
+    const [wildcard, named, both] = [await endpoint({ events: ["*"] }), await endpoint({ events: ["journal.created"] }), await endpoint({ events: ["*", "journal.created", "replenishment.shipped"] })];
+    const deps = makeDeps();
+    const journal = await publish(deps, (await event("journal.created")).id);
+    expect(journal.map((d) => d.endpointId).sort()).toEqual([named.id, both.id].sort());
+    const costs = await publish(deps, (await event("replenishment.shipped")).id);
+    expect(costs.map((d) => d.endpointId)).toEqual([both.id]);
+    const shipped = await publish(deps, (await event("order.shipped")).id);
+    expect(shipped.map((d) => d.endpointId).sort()).toEqual([wildcard.id, both.id].sort());
+    for (const e of [wildcard, named, both]) await db.webhookEndpoint.update({ where: { id: e.id }, data: { isActive: false, disabledAt: new Date() } });
+  });
+
   it("never creates a delivery twice, even with several pollers running at once", async () => {
     const hook = await endpoint({ events: ["integration.ping"] });
     const deps = makeDeps({ batchSize: 3 });

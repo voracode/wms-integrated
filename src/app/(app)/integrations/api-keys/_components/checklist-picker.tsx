@@ -21,8 +21,11 @@ interface Props {
   groups: PickerGroup[];
   /** Values ticked when the form first opens. */
   defaults: readonly string[];
-  /** An "everything" choice (all events): when ticked the individual boxes are switched off. */
-  all?: { name: string; label: string; hint: string; defaultChecked: boolean };
+  /**
+   * An "everything" choice (all events): when ticked the individual boxes are switched off, except the `except` ones,
+   * which "everything" does not include and which stay choosable beside it.
+   */
+  all?: { name: string; label: string; hint: string; defaultChecked: boolean; except?: readonly string[] };
   required?: boolean;
 }
 
@@ -103,7 +106,7 @@ export function ChecklistPicker({ fieldName, prefix, legend, description, groups
                     type="checkbox"
                     name={`${prefix}${item.value}`}
                     checked={picked.has(item.value)}
-                    disabled={everything}
+                    disabled={everything && !all?.except?.includes(item.value)}
                     onChange={(event) => toggle(item.value, event.target.checked)}
                     className="mt-0.5 size-[18px] cursor-pointer rounded border-input accent-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-50"
                     aria-describedby={`${id}-hint`}

@@ -7,7 +7,7 @@ import { z } from "zod";
 import { currentActor, domainErrorCode, domainFormState, errorQuery } from "@/lib/actions/actor";
 import { formError, formValues, parseForm } from "@/lib/form-state";
 import { createEndpoint, pingEndpoint, rotateEndpointSecret, setEndpointActive, updateEndpoint, type EndpointInput } from "@/lib/integration/admin";
-import { ALL_EVENTS, isEventType } from "@/lib/integration/catalog";
+import { ALL_EVENTS, EXPLICIT_ONLY_EVENTS, isEventType } from "@/lib/integration/catalog";
 import { resolveTargetUnit } from "@/lib/unit-context";
 import { isUuid, num, oneOf, text } from "@/lib/validation";
 
@@ -24,10 +24,14 @@ const endpointSchema = z.object({
   maxAttempts: num({ int: true, min: 1, max: 25 }),
 });
 
-/** "all events" wins; otherwise the ticked events (unknown names are dropped, an empty list is refused by the caller). */
+/**
+ * "all events" covers every event but the explicit-only ones, which stay ticked beside it when chosen; otherwise the
+ * ticked events (unknown names are dropped, an empty list is refused by the caller).
+ */
 function eventsOf(values: Record<string, string>): string[] {
-  if (values.allEvents === "on") return [ALL_EVENTS];
-  return checkedValues(values, EVENT_PREFIX).filter(isEventType);
+  const ticked = checkedValues(values, EVENT_PREFIX).filter(isEventType);
+  if (values.allEvents === "on") return [ALL_EVENTS, ...ticked.filter((event) => EXPLICIT_ONLY_EVENTS.has(event))];
+  return ticked;
 }
 
 /**

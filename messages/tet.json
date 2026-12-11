@@ -2743,7 +2743,7 @@
       "eventsDescription": "Hili eventu ne'ebé endpoint ida-ne'e simu.",
       "events": "Eventu",
       "allEvents": "Eventu hotu",
-      "allEventsHint": "Simu eventu hotu, inklui sira ne'ebé aumenta iha futuru, exceto replenishment.shipped (lori kustu: marka atu simu)."
+      "allEventsHint": "Simu eventu hotu, inklui sira ne'ebé aumenta iha futuru, exceto journal.created no replenishment.shipped (lori kustu no lansamentu: marka iha okos atu simu mós)."
     },
     "headers": {
       "legend": "Header adisionál (opsionál)",

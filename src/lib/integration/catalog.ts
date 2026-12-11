@@ -67,10 +67,11 @@ export const isApiScope = (value: string): value is ApiScope => Object.hasOwn(SC
 export const ALL_EVENTS = "*";
 
 /**
- * Events that carry what not every system of a unit may see (the cost of goods): an endpoint receives them only when
- * it names them, never through the wildcard, so a marketplace subscribed to everything is not sent the unit's costs.
+ * Events that carry what not every system of a unit may see (the cost of goods, the unit's journals): an endpoint
+ * receives them only when it names them, never through the wildcard, so a marketplace subscribed to everything is not
+ * sent the unit's costs or books. An endpoint may hold the wildcard and name these as well.
  */
-export const EXPLICIT_ONLY_EVENTS: ReadonlySet<string> = new Set<EventType>(["replenishment.shipped"]);
+export const EXPLICIT_ONLY_EVENTS: ReadonlySet<string> = new Set<EventType>(["replenishment.shipped", "journal.created"]);
 
 /** Whether an endpoint with these subscriptions receives this event type. */
 export const subscribesTo = (subscribedEvents: readonly string[], eventType: string): boolean =>

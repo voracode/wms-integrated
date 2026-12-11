@@ -414,20 +414,23 @@ describe("review fixes", () => {
     await rejects(recordSettlement(admin, { kind: "PAYMENT", payerUnitId: brd.id, payeeUnitId: vrk.id, amount: 1, settledOn: "2026-02-31" }), "settlementDateInvalid");
     // 19.99 is a valid amount (19.99 * 100 is not 1999 in floating point).
     await recordSettlement(admin, { kind: "PAYMENT", payerUnitId: brd.id, payeeUnitId: vrk.id, amount: 19.99 });
-    // An overpayment between LIC and TTD (TTD paid 50 it did not owe), booked as the payment flow would: LIC now owes
-    // TTD 50, which a payment the other way must be able to refund.
-    const ttd = await db.businessUnit.findUniqueOrThrow({ where: { code: "TTD" }, select: { id: true } });
-    const before = await settlementLimit(db, "PAYMENT", lic.id, ttd.id);
+    // An overpayment between two units (the second paid 50 it did not owe), booked as the payment flow would: the first
+    // now owes the second 50, which a payment the other way must be able to refund. A pair of its own, with no history:
+    // a limit is never negative, so what other suites leave owing between the seeded units would shrink the refund.
+    const unit = (letter: string) => db.businessUnit.create({ data: { code: `${letter}${uid.slice(0, 7)}`, name: `Overpayment ${letter}`, legalName: `Overpayment ${letter} Lda`, currency: "USD" }, select: { id: true } });
+    const [payer, payee] = [await unit("P"), await unit("Q")];
+    expect((await settlementLimit(db, "PAYMENT", payer.id, payee.id)).toNumber()).toBe(0);
     await db.$transaction(async (tx) => {
       const gl = await getGlAccounts(tx);
       const base = { type: "INTER_UNIT_SETTLEMENT", referenceType: "INTER_UNIT_SETTLEMENT", referenceId: randomUUID(), referenceNo: `OVER-${uid}`, description: "overpayment" } as const;
-      await createJournalEntry(tx, { ...base, businessUnitId: ttd.id, counterpartyUnitId: lic.id, lines: [{ account: gl.intercompanyPayable, debit: 50 }, { account: gl.cash, credit: 50 }] });
-      await createJournalEntry(tx, { ...base, businessUnitId: lic.id, counterpartyUnitId: ttd.id, lines: [{ account: gl.cash, debit: 50 }, { account: gl.intercompanyReceivable, credit: 50 }] });
+      await createJournalEntry(tx, { ...base, businessUnitId: payee.id, counterpartyUnitId: payer.id, lines: [{ account: gl.intercompanyPayable, debit: 50 }, { account: gl.cash, credit: 50 }] });
+      await createJournalEntry(tx, { ...base, businessUnitId: payer.id, counterpartyUnitId: payee.id, lines: [{ account: gl.cash, debit: 50 }, { account: gl.intercompanyReceivable, credit: 50 }] });
     });
-    const refund = await settlementLimit(db, "PAYMENT", lic.id, ttd.id);
-    expect(refund.sub(before).toNumber()).toBe(50);
-    const paid = await recordSettlement(admin, { kind: "PAYMENT", payerUnitId: lic.id, payeeUnitId: ttd.id, amount: 50 });
-    expect(await booked(paid.id, lic.id, "1350")).toEqual({ debit: 50, credit: 0 });
-    expect(await booked(paid.id, ttd.id, "2150")).toEqual({ debit: 0, credit: 50 });
-    expect((await settlementLimit(db, "PAYMENT", lic.id, ttd.id)).toNumber()).toBe(before.toNumber());  });
+    expect((await settlementLimit(db, "PAYMENT", payer.id, payee.id)).toNumber()).toBe(50);
+    const paid = await recordSettlement(admin, { kind: "PAYMENT", payerUnitId: payer.id, payeeUnitId: payee.id, amount: 50 });
+    expect(await booked(paid.id, payer.id, "1350")).toEqual({ debit: 50, credit: 0 });
+    expect(await booked(paid.id, payee.id, "2150")).toEqual({ debit: 0, credit: 50 });
+    expect((await settlementLimit(db, "PAYMENT", payer.id, payee.id)).toNumber()).toBe(0);
+    await db.businessUnit.updateMany({ where: { id: { in: [payer.id, payee.id] } }, data: { isActive: false } });
+  });
 });

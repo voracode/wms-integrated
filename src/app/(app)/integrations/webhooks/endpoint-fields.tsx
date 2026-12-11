@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { Field, FieldSelect } from "@/components/forms/action-form";
 import { FormSection } from "@/components/forms/form-section";
 import { UnitField } from "@/components/forms/unit-field";
-import { ALL_EVENTS } from "@/lib/integration/catalog";
+import { ALL_EVENTS, EXPLICIT_ONLY_EVENTS } from "@/lib/integration/catalog";
 import { MAX_CUSTOM_HEADERS } from "@/lib/integration/headers";
 
 import { eventGroups } from "../api-keys/_components/catalog-view";
@@ -86,8 +86,8 @@ export async function EndpointFields({ editing, defaults, storedHeaderNames, uni
           prefix="event:"
           legend={t("endpointForm.events")}
           groups={eventGroups(t)}
-          defaults={all ? [] : subscribed}
-          all={{ name: "allEvents", label: t("endpointForm.allEvents"), hint: t("endpointForm.allEventsHint"), defaultChecked: all }}
+          defaults={all ? subscribed.filter((event) => EXPLICIT_ONLY_EVENTS.has(event)) : subscribed}
+          all={{ name: "allEvents", label: t("endpointForm.allEvents"), hint: t("endpointForm.allEventsHint"), defaultChecked: all, except: [...EXPLICIT_ONLY_EVENTS] }}
           required
         />
       </FormSection>

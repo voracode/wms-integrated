@@ -2743,7 +2743,7 @@
       "eventsDescription": "Escolha os eventos que este endpoint recebe.",
       "events": "Eventos",
       "allEvents": "Todos os eventos",
-      "allEventsHint": "Receber todos os eventos, incluindo os que venham a ser acrescentados, exceto replenishment.shipped (leva custos: marque-o para o receber)."
+      "allEventsHint": "Receber todos os eventos, incluindo os que venham a ser acrescentados, exceto journal.created e replenishment.shipped (levam custos e lançamentos: marque-os abaixo para os receber também)."
     },
     "headers": {
       "legend": "Cabeçalhos adicionais (opcional)",

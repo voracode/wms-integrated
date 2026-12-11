@@ -104,7 +104,12 @@ export default async function WebhooksPage({ searchParams }: Props) {
                     <TableCell className="font-mono text-xs">{hostOf(endpoint.url)}</TableCell>
                     <TableCell className="align-top">
                       {all ? (
-                        <span className="text-sm">{t("webhooks.allEvents")}</span>
+                        <span className="text-sm">
+                          {t("webhooks.allEvents")}
+                          {endpoint.subscribedEvents.filter((event) => event !== ALL_EVENTS).map((event) => (
+                            <span key={event} className="block font-mono text-xs text-muted-foreground">+ {event}</span>
+                          ))}
+                        </span>
                       ) : (
                         <details>
                           <summary className="min-h-8 cursor-pointer rounded-sm py-1 text-sm marker:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">

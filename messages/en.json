@@ -2743,7 +2743,7 @@
       "eventsDescription": "Choose the events this endpoint receives.",
       "events": "Events",
       "allEvents": "All events",
-      "allEventsHint": "Receive every event, including ones added in the future, except replenishment.shipped (it carries costs: tick it to receive it)."
+      "allEventsHint": "Receive every event, including ones added in the future, except journal.created and replenishment.shipped (they carry costs and journals: tick them below to receive them as well)."
     },
     "headers": {
       "legend": "Extra headers (optional)",

@@ -194,7 +194,12 @@ loses one (a sweep re-queues anything due that has no job).
   (circuit breaker) and its deliveries wait; switching it on releases them. A crashed worker's work is recovered by the sweep.
 * **Events** are the closed list in `src/lib/integration/catalog.ts` (`grn.*`, `order.*`, `shipment.created`, `transfer.*`, `rma.*`,
   `journal.created`, `requisition.approved`, `inventory.count_approved`, `pick.short`, `integration.ping`…); an endpoint subscribes to a
-  list or to `*`. Finance events between business units go to **each unit's own endpoints**, each with its side of it:
+  list or to `*`. `*` never includes the events that carry the unit's costs and books, `journal.created` and
+  `replenishment.shipped`: an endpoint receives them only when it names them (it may name them beside `*`), so a marketplace
+  subscribed to everything is not sent them. `replenishment.shipped` (an order of a `STORE_REPLENISHMENT` channel left the
+  warehouse) carries `orderNumber`, `channel`, `externalOrderId`, `awbNumber`, `courier`, `shipment`, `shippedAt`, `total` (equal to
+  the STORE_REPLENISHMENT journal) and one `lines` entry per order line (`sku`, `externalSku`, `externalLineId`, `qty`,
+  `unitCost`, `cost`). Finance events between business units go to **each unit's own endpoints**, each with its side of it:
   `settlement.recorded` (`settlementNumber`, `kind` PAYMENT|NETTING, `side` payer|payee, `businessUnit`, `counterpartyUnit`, `amount`,
   `currency`, `settledOn`, `reference`), `claim.raised` / `claim.decided` (`claimNumber`, `side` sender|receiver, `transferNumber`,
   `fromUnit`, `toUnit`, `isReturn`, `value`, `status`; raised adds `lines`, decided adds `lossBorneBy`), `period.closed`

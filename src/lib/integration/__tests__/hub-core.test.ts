@@ -184,5 +184,9 @@ describe("catalogs", () => {
     expect(subscribesTo(["*", "replenishment.shipped"], "replenishment.shipped")).toBe(true);
     expect(subscribesTo(["order.shipped"], "replenishment.shipped")).toBe(false);
     expect(subscribesTo(["replenishment.shipped"], "order.shipped")).toBe(false);
+    // The unit's journals go only to the systems that keep its books.
+    expect(subscribesTo(["*"], "journal.created")).toBe(false);
+    expect(subscribesTo(["*", "journal.created"], "journal.created")).toBe(true);
+    expect(subscribesTo(["journal.created"], "journal.created")).toBe(true);
   });
 });
