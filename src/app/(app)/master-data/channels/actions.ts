@@ -11,13 +11,14 @@ import { getDb } from "@/lib/db";
 import { DomainError } from "@/lib/domain";
 import { formError, formValues, parseForm, uniqueViolation, type FormState } from "@/lib/form-state";
 import { assertPermission } from "@/lib/rbac/guards";
+import { can } from "@/lib/rbac/permissions";
 import { resolveTargetUnit, visibleUnitIds } from "@/lib/unit-context";
 import { checkbox, code, isUuid, num, oneOf, text } from "@/lib/validation";
 
-import { CHANNEL_TYPES } from "./channel-types";
+import { CHANNEL_FULFILMENTS, CHANNEL_TYPES } from "./channel-types";
 
 const LIST = "/master-data/channels";
-const AUDITED = ["code", "name", "type", "atpSharePercent", "slaHours", "isActive"] as const;
+const AUDITED = ["code", "name", "type", "fulfilment", "atpSharePercent", "slaHours", "isActive"] as const;
 
 /** Two decimals, the precision of the column (Decimal 5,2). */
 const roundTo2 = (value: number): number => Math.round(value * 100) / 100;
@@ -26,10 +27,21 @@ const channelSchema = z.object({
   code: code(30),
   name: text(120),
   type: oneOf(CHANNEL_TYPES),
+  // Optional: the field is disabled (so not sent) for users who may not set it; see `fulfilmentFor`.
+  fulfilment: oneOf(CHANNEL_FULFILMENTS).optional(),
   atpSharePercent: num({ min: 0, max: 100 }).transform(roundTo2),
   slaHours: num({ int: true, min: 1, max: 8760 }),
   isActive: checkbox,
 });
+
+/**
+ * The fulfilment a channel gets. It decides the journals of its orders (cost of goods sold, or inventory in transit to
+ * the unit's own shop) and whether costs go out on `replenishment.shipped`, so only finance managers set it; for anyone
+ * else what the request sends is ignored and the channel keeps what it had (a new channel sells to customers).
+ */
+function fulfilmentFor(session: { user: { role?: string | null } }, sent: (typeof CHANNEL_FULFILMENTS)[number] | undefined, current: (typeof CHANNEL_FULFILMENTS)[number]) {
+  return can(session.user.role, "finance.manage") && sent ? sent : current;
+}
 
 export async function createChannelAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const session = await assertPermission("masterdata.manage");
@@ -49,7 +61,7 @@ export async function createChannelAction(_previous: FormState, formData: FormDa
   let id: string;
   try {
     id = await getDb().$transaction(async (tx) => {
-      const created = await tx.salesChannel.create({ data: { ...parsed.data, businessUnitId } });
+      const created = await tx.salesChannel.create({ data: { ...parsed.data, fulfilment: fulfilmentFor(session, parsed.data.fulfilment, "CUSTOMER"), businessUnitId } });
       await audit(tx, session, { action: "channel.create", entityType: "SalesChannel", entityId: created.id, after: snapshot(pick(created, AUDITED)) });
       return created.id;
     });
@@ -76,7 +88,7 @@ export async function updateChannelAction(_previous: FormState, formData: FormDa
   if (!existing) return formError(values, "notFound");
 
   await db.$transaction(async (tx) => {
-    const updated = await tx.salesChannel.update({ where: { id }, data: parsed.data });
+    const updated = await tx.salesChannel.update({ where: { id }, data: { ...parsed.data, fulfilment: fulfilmentFor(session, parsed.data.fulfilment, existing.fulfilment) } });
     await audit(tx, session, {
       action: "channel.update",
       entityType: "SalesChannel",

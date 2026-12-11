@@ -13,6 +13,7 @@ export const EVENT_CATALOG = {
   "order.cancelled": "A sales order was cancelled",
   "order.short_closed": "A sales order was closed short (the unpicked remainder was cancelled)",
   "order.shipped": "An order was handed over to the courier (stock left the warehouse)",
+  "replenishment.shipped": "A replenishment order for the unit's own shop left the warehouse, with the cost of each line",
   "pick.short": "A picker could not find all the units of a task",
   "shipment.created": "A shipping label was created (a TMS can book the carrier)",
   "transfer.shipped": "An inter-warehouse transfer left the source warehouse",
@@ -62,5 +63,15 @@ export type ApiScope = keyof typeof SCOPE_CATALOG;
 export const API_SCOPES = Object.keys(SCOPE_CATALOG) as ApiScope[];
 export const isApiScope = (value: string): value is ApiScope => Object.hasOwn(SCOPE_CATALOG, value);
 
-/** The wildcard subscription: every event type, including ones added later. */
+/** The wildcard subscription: every event type, including ones added later, except the explicit-only ones below. */
 export const ALL_EVENTS = "*";
+
+/**
+ * Events that carry what not every system of a unit may see (the cost of goods): an endpoint receives them only when
+ * it names them, never through the wildcard, so a marketplace subscribed to everything is not sent the unit's costs.
+ */
+export const EXPLICIT_ONLY_EVENTS: ReadonlySet<string> = new Set<EventType>(["replenishment.shipped"]);
+
+/** Whether an endpoint with these subscriptions receives this event type. */
+export const subscribesTo = (subscribedEvents: readonly string[], eventType: string): boolean =>
+  subscribedEvents.includes(eventType) || (subscribedEvents.includes(ALL_EVENTS) && !EXPLICIT_ONLY_EVENTS.has(eventType));

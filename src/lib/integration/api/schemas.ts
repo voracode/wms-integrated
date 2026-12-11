@@ -66,7 +66,7 @@ export const orderBody = z
     shippingMethod: optionalText(40),
     shippingFee: money.optional(),
     notes: optionalText(1000),
-    lines: z.array(z.object({ sku: code, qty, unitPrice: money.optional() }).strict()).min(1).max(200),
+    lines: z.array(z.object({ sku: code, qty, unitPrice: money.optional(), externalLineId: text(80).optional() }).strict()).min(1).max(200),
   })
   .strict();
 

@@ -546,6 +546,8 @@
     "shipStagingShortage": "Packed goods are missing from the staging area. Check the staging bins before handing over.",
     "noStagingBin": "This warehouse has no active staging bin. Create one under Master data → Bins.",
     "orderPriceMismatch": "The same product appears twice with different prices. Use one line, or give both the same price.",
+    "orderLineIdMismatch": "The same product appears twice with different line ids. Use one line, or give both the same line id.",
+    "orderLineIdDuplicate": "Two different products use the same line id. Each line needs its own id.",
     "pickLotBlocked": "This lot is on hold or blocked and cannot be picked. Confirm 0 units to report it as not available.",
     "rmaLotBlocked": "This lot is on hold or blocked, so the goods cannot go back on the shelf as sellable stock. Write them off or return them to the supplier.",
     "categoryUnknown": "That product category does not exist or is not active.",
@@ -2573,6 +2575,7 @@
       "orderCancelled": "A sales order was cancelled",
       "orderShortClosed": "A sales order was closed short (the unpicked remainder was cancelled)",
       "orderShipped": "An order was handed over to the courier (stock left the warehouse)",
+      "replenishmentShipped": "A replenishment order for the unit's own shop left the warehouse, with the cost of each line",
       "pickShort": "A picker could not find all the units of a task",
       "shipmentCreated": "A shipping label was created (a TMS can book the carrier)",
       "transferShipped": "An inter-warehouse transfer left the source warehouse",
@@ -2740,7 +2743,7 @@
       "eventsDescription": "Choose the events this endpoint receives.",
       "events": "Events",
       "allEvents": "All events",
-      "allEventsHint": "Receive every event, including ones added in the future."
+      "allEventsHint": "Receive every event, including ones added in the future, except replenishment.shipped (it carries costs: tick it to receive it)."
     },
     "headers": {
       "legend": "Extra headers (optional)",
@@ -2792,6 +2795,13 @@
       "B2B": "B2B",
       "MANUAL": "Manual"
     },
+    "fulfilment": "Ships to",
+    "fulfilments": {
+      "CUSTOMER": "Customers (a sale)",
+      "STORE_REPLENISHMENT": "The unit's own shop (replenishment)"
+    },
+    "fulfilmentHint": "Replenishment orders restock the unit's own shop: shipping moves the goods' value to inventory in transit instead of booking cost of goods sold. Applies to orders placed after the change.",
+    "fulfilmentLocked": "Only users who manage finance can change this.",
     "sections": {
       "identity": "Identity",
       "fulfilment": "Stock and fulfilment"
@@ -3269,6 +3279,10 @@
       "finance_gl_cash": {
         "help": "Credited by the paying unit and debited by the receiving unit when an inter-unit payment is recorded.",
         "label": "Cash at bank account"
+      },
+      "finance_gl_inventory_in_transit": {
+        "label": "Inventory in transit to shops account",
+        "help": "Debited when goods ship to the unit's own shop on a replenishment order, and credited when goods come back from it. The shop's books clear it on receipt."
       }
     },
     "units": {

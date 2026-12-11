@@ -5,13 +5,14 @@ import { FormSection } from "@/components/forms/form-section";
 import { UnitField } from "@/components/forms/unit-field";
 import type { FormState } from "@/lib/form-state";
 
-import { CHANNEL_TYPES } from "./channel-types";
+import { CHANNEL_FULFILMENTS, CHANNEL_TYPES } from "./channel-types";
 
 interface ChannelDefaults {
   id?: string;
   code?: string;
   name?: string;
   type?: string;
+  fulfilment?: string;
   atpSharePercent?: { toString(): string } | number;
   slaHours?: number;
   isActive?: boolean;
@@ -22,9 +23,12 @@ export async function ChannelForm({
   channel,
   unit,
   readOnly,
+  canSetFulfilment = false,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   channel?: ChannelDefaults;
+  /** Who receives a channel's goods decides its journals, so only finance managers change it. */
+  canSetFulfilment?: boolean;
   /** The unit of the channel being edited; left out when creating (the unit then comes from the switcher). */
   unit?: { code: string; name: string };
   readOnly?: boolean;
@@ -55,6 +59,16 @@ export async function ChannelForm({
       </FormSection>
 
       <FormSection title={t("sections.fulfilment")}>
+        <FieldSelect
+          name="fulfilment"
+          label={t("fulfilment")}
+          required
+          defaultValue={channel?.fulfilment ?? "CUSTOMER"}
+          options={CHANNEL_FULFILMENTS.map((value) => ({ value, label: t(`fulfilments.${value}`) }))}
+          hint={canSetFulfilment ? t("fulfilmentHint") : `${t("fulfilmentHint")} ${t("fulfilmentLocked")}`}
+          disabled={!canSetFulfilment}
+          className="sm:col-span-2"
+        />
         <Field
           name="atpSharePercent"
           type="number"

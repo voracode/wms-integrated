@@ -546,6 +546,8 @@
     "shipStagingShortage": "Barang yang sudah dikemas tidak ada di area staging. Periksa bin staging sebelum serah terima.",
     "noStagingBin": "Gudang ini tidak punya bin staging aktif. Buat satu di Data master → Bin.",
     "orderPriceMismatch": "Produk yang sama muncul dua kali dengan harga berbeda. Gunakan satu baris, atau beri harga yang sama.",
+    "orderLineIdMismatch": "Produk yang sama muncul dua kali dengan id baris berbeda. Gunakan satu baris, atau beri id baris yang sama.",
+    "orderLineIdDuplicate": "Dua produk berbeda memakai id baris yang sama. Setiap baris butuh id sendiri.",
     "pickLotBlocked": "Lot ini ditahan atau diblokir dan tidak bisa di-pick. Konfirmasi 0 unit untuk melaporkannya sebagai tidak tersedia.",
     "rmaLotBlocked": "Lot ini ditahan atau diblokir, jadi barang tidak bisa kembali ke rak sebagai stok yang bisa dijual. Hapuskan atau kembalikan ke pemasok.",
     "categoryUnknown": "Kategori produk itu tidak ada atau tidak aktif.",
@@ -2573,6 +2575,7 @@
       "orderCancelled": "Pesanan penjualan dibatalkan",
       "orderShortClosed": "Pesanan penjualan ditutup sebagian (sisa yang belum diambil dibatalkan)",
       "orderShipped": "Pesanan diserahkan ke kurir (stok keluar dari gudang)",
+      "replenishmentShipped": "Order replenishment untuk toko milik unit sendiri keluar dari gudang, dengan biaya tiap baris",
       "pickShort": "Pengambil barang tidak menemukan semua unit suatu tugas",
       "shipmentCreated": "Label pengiriman dibuat (TMS dapat memesan kurir)",
       "transferShipped": "Transfer antargudang meninggalkan gudang asal",
@@ -2740,7 +2743,7 @@
       "eventsDescription": "Pilih peristiwa yang diterima endpoint ini.",
       "events": "Peristiwa",
       "allEvents": "Semua peristiwa",
-      "allEventsHint": "Terima setiap peristiwa, termasuk yang ditambahkan di masa depan."
+      "allEventsHint": "Terima setiap peristiwa, termasuk yang ditambahkan di masa depan, kecuali replenishment.shipped (memuat biaya: centang untuk menerimanya)."
     },
     "headers": {
       "legend": "Header tambahan (opsional)",
@@ -2792,6 +2795,13 @@
       "B2B": "B2B",
       "MANUAL": "Manual"
     },
+    "fulfilment": "Dikirim ke",
+    "fulfilments": {
+      "CUSTOMER": "Pelanggan (penjualan)",
+      "STORE_REPLENISHMENT": "Toko milik unit sendiri (replenishment)"
+    },
+    "fulfilmentHint": "Order replenishment mengisi stok toko milik unit sendiri: pengiriman memindahkan nilai barang ke persediaan dalam perjalanan, bukan membukukan HPP. Berlaku untuk order yang dibuat setelah perubahan.",
+    "fulfilmentLocked": "Hanya pengguna yang mengelola keuangan yang dapat mengubah ini.",
     "sections": {
       "identity": "Identitas",
       "fulfilment": "Stok dan pemenuhan"
@@ -3269,6 +3279,10 @@
       "finance_gl_cash": {
         "help": "Dikredit oleh unit pembayar dan didebit oleh unit penerima saat pembayaran antar unit dicatat.",
         "label": "Akun kas di bank"
+      },
+      "finance_gl_inventory_in_transit": {
+        "label": "Akun persediaan dalam perjalanan ke toko",
+        "help": "Didebit saat barang dikirim ke toko milik unit sendiri lewat order replenishment, dan dikredit saat barang kembali dari toko. Pembukuan toko mengosongkannya saat barang diterima."
       }
     },
     "units": {

@@ -267,13 +267,20 @@ export async function receiveRma(actor: Actor, rmaId: string, receipts: RmaRecei
       units = units.add(qty);
     }
 
-    // The sale is partly undone: cost of goods sold goes back into inventory.
+    // The sale is partly undone: cost of goods sold goes back into inventory. Goods coming back from the unit's own
+    // shop were never sold: they come back out of inventory in transit, as the shop's books send them.
     if (value.gt(0)) {
       const gl = await getGlAccounts(tx);
+      const fromShop = rma.salesOrderId
+        ? (await tx.salesOrder.findUniqueOrThrow({ where: { id: rma.salesOrderId }, select: { fulfilment: true } })).fulfilment === "STORE_REPLENISHMENT"
+        : false;
       await createJournalEntry(tx, {
-        type: "COGS", warehouseId: rma.warehouseId, warehouseCode: rma.warehouse.code, referenceType: "RMA", referenceId: rma.id, referenceNo: rma.rmaNumber,
-        description: `COGS reversal for ${rma.rmaNumber}`, at: now, ...(rma.salesOrderId ? { order: await orderJournalRef(tx, rma.salesOrderId) } : {}),
-        lines: [{ account: gl.inventory, debit: value, description: `Return ${rma.rmaNumber}` }, { account: gl.cogs, credit: value, description: `Return ${rma.rmaNumber}` }],
+        type: fromShop ? "STORE_REPLENISHMENT" : "COGS", warehouseId: rma.warehouseId, warehouseCode: rma.warehouse.code, referenceType: "RMA", referenceId: rma.id, referenceNo: rma.rmaNumber,
+        description: fromShop ? `Stock back from shop ${rma.rmaNumber}` : `COGS reversal for ${rma.rmaNumber}`, at: now, ...(rma.salesOrderId ? { order: await orderJournalRef(tx, rma.salesOrderId) } : {}),
+        lines: [
+          { account: gl.inventory, debit: value, description: `Return ${rma.rmaNumber}` },
+          { account: fromShop ? gl.inventoryInTransit : gl.cogs, credit: value, description: `Return ${rma.rmaNumber}` },
+        ],
       });
     }
 

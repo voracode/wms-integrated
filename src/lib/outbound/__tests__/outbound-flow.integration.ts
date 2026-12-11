@@ -271,6 +271,11 @@ describe("order → wave → pick → pack → label → manifest → handover",
     expect(shipped.lines.every((l) => l.qtyShipped.equals(l.qtyOrdered))).toBe(true);
     expect(shipped.shipments[0]).toMatchObject({ status: "HANDED_OVER" });
     expect(await db.outboxEvent.count({ where: { aggregateId: orderId, eventType: { in: ["order.received", "order.shipped"] } } })).toBe(2);
+    // A customer channel is never told what the goods cost.
+    const shippedEvent = await db.outboxEvent.findFirstOrThrow({ where: { aggregateId: orderId, eventType: "order.shipped" } });
+    const shippedLines = (shippedEvent.payload as { lines: Record<string, unknown>[] }).lines;
+    expect(shippedLines.length).toBeGreaterThan(0);
+    expect(shippedLines.every((l) => !("unitCost" in l) && !("cost" in l) && "externalSku" in l && "externalLineId" in l)).toBe(true);
     expect((await db.dispatchManifest.findUniqueOrThrow({ where: { id: manifest.id } })).status).toBe("HANDED_OVER");
     expect(await db.laborLog.count({ where: { referenceId: manifest.id, activity: "SHIPPING" } })).toBe(1);
   });

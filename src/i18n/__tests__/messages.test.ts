@@ -131,6 +131,7 @@ describe("enum coverage against prisma/schema.prisma", () => {
     AllocationStrategy: "costing",
     TransferKind: "inventory.transfers.kinds",
     SettlementKind: "finance.interUnit.kinds",
+    ChannelFulfilment: "channels.fulfilments",
     // Lifecycle enums share one flat "status" namespace.
     ...Object.fromEntries(
       [

@@ -7,7 +7,7 @@ import { getEnv } from "../env";
 import { backoffDelayMs } from "./backoff";
 import { BREAKER_REASON_PREFIX } from "./breaker";
 import { postJson, type PostInput, type PostResult } from "./delivery-http";
-import { ALL_EVENTS } from "./catalog";
+import { subscribesTo } from "./catalog";
 import { decodeHeaders } from "./headers";
 import { enqueueDelivery } from "./queue";
 import { signWebhook } from "./signature";
@@ -121,7 +121,7 @@ async function fanOut(deps: DispatchDeps, eventId: string): Promise<{ id: string
       select: { id: true, subscribedEvents: true, maxAttempts: true, isActive: true, disabledAt: true },
     });
     const now = deps.now();
-    const subscribed = endpoints.filter((e) => e.subscribedEvents.includes(event.eventType) || e.subscribedEvents.includes(ALL_EVENTS));
+    const subscribed = endpoints.filter((e) => subscribesTo(e.subscribedEvents, event.eventType));
     const live = (e: { isActive: boolean; disabledAt: Date | null }) => e.isActive && !e.disabledAt;
     const targets: typeof subscribed = [];
     for (const endpoint of subscribed) {

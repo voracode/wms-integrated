@@ -417,7 +417,7 @@ async function seedBranditall(db: Db, units: Record<BusinessUnitCode, BusinessUn
 
   await db.salesChannel.upsert({
     where: { code: "ML-TOKO" },
-    create: { code: "ML-TOKO", name: "Mr. Loriku shop replenishment", type: "MANUAL", businessUnitId, atpSharePercent: D(100), slaHours: 48 },
+    create: { code: "ML-TOKO", name: "Mr. Loriku shop replenishment", type: "MANUAL", fulfilment: "STORE_REPLENISHMENT", businessUnitId, atpSharePercent: D(100), slaHours: 48 },
     update: {},
   });
 }
@@ -643,12 +643,14 @@ async function seedChannelsAndCouriers(
     { code: "DILI-EXP", name: "Dili Express", services: ["SAME_DAY", "STANDARD"], url: "https://track.example.com/dili-express/{awb}" },
     { code: "ISL-CARGO", name: "Island Cargo Lines", services: ["STANDARD", "ECONOMY"], url: "https://track.example.com/island-cargo/{awb}" },
     { code: "REG-FRT", name: "Regional Freight Services", services: ["FREIGHT"], url: "https://track.example.com/regional-freight/{awb}" },
+    // Branditall's own van, which restocks the Mr. Loriku shop from BRD-DIL: no tracking site, not booked through the TMS.
+    { code: "BRD-VAN", name: "Branditall own van", services: ["SAME_DAY"], url: null, tms: false },
   ];
   const couriers = new Map<string, Courier>();
   for (const c of courierSpecs) {
     const courier = await db.courier.upsert({
       where: { code: c.code },
-      create: { code: c.code, name: c.name, serviceLevels: c.services, trackingUrlTemplate: c.url, tmsCarrierCode: c.code },
+      create: { code: c.code, name: c.name, serviceLevels: c.services, trackingUrlTemplate: c.url, tmsCarrierCode: c.tms === false ? null : c.code },
       update: { name: c.name },
     });
     couriers.set(c.code, courier);

@@ -546,6 +546,8 @@
     "shipStagingShortage": "Sasán hatama ona la iha área staging. Hare fatin rai staging molok entrega.",
     "noStagingBin": "Armazén ne'e la iha fatin rai staging ativu. Kria ida iha Dadus mestre → Fatin rai.",
     "orderPriceMismatch": "Produtu hanesan mosu dala-rua ho folin la hanesan. Uza liña ida de' ka fó folin hanesan.",
+    "orderLineIdMismatch": "Produtu hanesan mosu dala-rua ho id liña la hanesan. Uza liña ida de' ka fó id liña hanesan.",
+    "orderLineIdDuplicate": "Produtu rua ne'ebé la hanesan uza id liña hanesan. Liña ida-idak presiza ninia id rasik.",
     "pickLotBlocked": "Lote ne'e hasoru kontrolu ka bloke no la bele foti. Konfirma unidade 0 atu hatudu katak la disponivel.",
     "rmaLotBlocked": "Lote ne'e hasoru kontrolu ka bloke, entaun sasán sira la bele fila ba prateleira nu'udar estoke ne'ebé bele faan. Hamoos ka fila ba fornesedór.",
     "categoryUnknown": "Kategoria produtu ne'e la existe ka la ativu.",
@@ -2573,6 +2575,7 @@
       "orderCancelled": "Orden faan kansela ona",
       "orderShortClosed": "Orden faan taka la kompletu (resin ne'ebé seidauk foti kansela ona)",
       "orderShipped": "Orden entrega ona ba kurrieru (estoke sai husi armazén)",
+      "replenishmentShipped": "Orden reposisaun ba loja unidade nian rasik sai husi armazén, ho kustu liña ida-idak nian",
       "pickShort": "Ema ne'ebé foti la hetan unidade hotu husi tarefa ida",
       "shipmentCreated": "Etiketa haruka kria ona (TMS bele rezerva kurrieru)",
       "transferShipped": "Transferénsia entre armazén sai husi armazén orijen",
@@ -2740,7 +2743,7 @@
       "eventsDescription": "Hili eventu ne'ebé endpoint ida-ne'e simu.",
       "events": "Eventu",
       "allEvents": "Eventu hotu",
-      "allEventsHint": "Simu eventu hotu, inklui sira ne'ebé aumenta iha futuru."
+      "allEventsHint": "Simu eventu hotu, inklui sira ne'ebé aumenta iha futuru, exceto replenishment.shipped (lori kustu: marka atu simu)."
     },
     "headers": {
       "legend": "Header adisionál (opsionál)",
@@ -2792,6 +2795,13 @@
       "B2B": "B2B",
       "MANUAL": "Manuál"
     },
+    "fulfilment": "Haruka ba",
+    "fulfilments": {
+      "CUSTOMER": "Kliente (fa'an)",
+      "STORE_REPLENISHMENT": "Loja unidade nian rasik (reposisaun)"
+    },
+    "fulfilmentHint": "Orden reposisaun nian prienxe stoke loja unidade nian rasik: haruka sasán muda ninia valór ba inventáriu iha dalan, la'ós rejista kustu sasán ne'ebé fa'an. Aplika ba orden ne'ebé halo depois de muda.",
+    "fulfilmentLocked": "Só utilizadór ne'ebé jere finansas mak bele muda ida-ne'e.",
     "sections": {
       "identity": "Identidade",
       "fulfilment": "Estoke no kumprimentu"
@@ -3269,6 +3279,10 @@
       "finance_gl_cash": {
         "help": "Kredita husi unidade ne'ebé selu no debita husi unidade ne'ebé simu bainhira rejista pagamentu entre unidade.",
         "label": "Konta osan iha banku"
+      },
+      "finance_gl_inventory_in_transit": {
+        "label": "Konta inventáriu iha dalan ba loja",
+        "help": "Debita bainhira sasán haruka ba loja unidade nian rasik iha orden reposisaun, no kredita bainhira sasán fila husi loja. Kontabilidade loja nian hamoos bainhira simu."
       }
     },
     "units": {

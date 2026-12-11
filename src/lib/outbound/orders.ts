@@ -28,6 +28,8 @@ export interface OrderLineInput {
   qty: number;
   /** Defaults to the SKU's list price. */
   unitPrice?: number;
+  /** The channel's own id of the line, echoed back on `order.shipped`. */
+  externalLineId?: string;
 }
 
 export interface CreateOrderInput {
@@ -90,14 +92,23 @@ export async function createSalesOrderTx(tx: Tx, input: CreateOrderInput, actor:
   }
 
   // The same SKU twice is one line.
-  const wanted = new Map<string, { qty: number; unitPrice?: number }>();
+  const wanted = new Map<string, { qty: number; unitPrice?: number; externalLineId?: string }>();
+  const lineIds = new Map<string, string>();
   for (const line of input.lines) {
     if (!isValidQuantity(line.qty)) throw new DomainError("invalidQuantity");
     if (line.unitPrice !== undefined && !(Number.isFinite(line.unitPrice) && line.unitPrice >= 0 && line.unitPrice < 1e9)) throw new DomainError("invalidPrice");
     const known = wanted.get(line.skuId);
     // Two lines of one SKU become one line, which needs one price: different prices cannot be merged honestly.
     if (known && known.unitPrice !== line.unitPrice) throw new DomainError("orderPriceMismatch");
-    wanted.set(line.skuId, { qty: (known?.qty ?? 0) + line.qty, unitPrice: line.unitPrice });
+    // ... and one channel line id: two different ids cannot both be echoed back on one line.
+    if (known && known.externalLineId !== line.externalLineId) throw new DomainError("orderLineIdMismatch");
+    // One channel line id names one line.
+    if (line.externalLineId !== undefined) {
+      const owner = lineIds.get(line.externalLineId);
+      if (owner !== undefined && owner !== line.skuId) throw new DomainError("orderLineIdDuplicate");
+      lineIds.set(line.externalLineId, line.skuId);
+    }
+    wanted.set(line.skuId, { qty: (known?.qty ?? 0) + line.qty, unitPrice: line.unitPrice, externalLineId: line.externalLineId });
   }
   if (input.shippingFee !== undefined && !(Number.isFinite(input.shippingFee) && input.shippingFee >= 0 && input.shippingFee < 1e9)) throw new DomainError("invalidPrice");
   const skus = await tx.sku.findMany({ where: { id: { in: [...wanted.keys()] }, status: "ACTIVE" } });
@@ -116,7 +127,7 @@ export async function createSalesOrderTx(tx: Tx, input: CreateOrderInput, actor:
       const entry = wanted.get(sku.id)!;
       const unitPrice = new Prisma.Decimal(entry.unitPrice ?? sku.listPrice);
       if (unitPrice.mul(entry.qty).abs().gte(1e15)) throw new DomainError("invalidPrice");
-      return { sku, qty: new Prisma.Decimal(entry.qty), unitPrice, lineTotal: unitPrice.mul(entry.qty).toDecimalPlaces(2) };
+      return { sku, qty: new Prisma.Decimal(entry.qty), unitPrice, lineTotal: unitPrice.mul(entry.qty).toDecimalPlaces(2), externalLineId: entry.externalLineId ?? null };
     });
   const subtotal = priced.reduce((sum, l) => sum.add(l.lineTotal), new Prisma.Decimal(0));
   const shippingFee = new Prisma.Decimal(input.shippingFee ?? 0).toDecimalPlaces(2);
@@ -131,6 +142,7 @@ export async function createSalesOrderTx(tx: Tx, input: CreateOrderInput, actor:
         warehouseId: warehouse.id,
         status: "PENDING",
         priority: input.priority,
+        fulfilment: channel.fulfilment,
         orderedAt,
         slaDueAt: new Date(orderedAt.getTime() + channel.slaHours * 3_600_000),
         customerName: input.customerName,
@@ -151,7 +163,7 @@ export async function createSalesOrderTx(tx: Tx, input: CreateOrderInput, actor:
         totalAmount: subtotal.add(shippingFee),
         notes: input.notes ?? null,
         lines: {
-          create: priced.map((l, i) => ({ lineNo: i + 1, skuId: l.sku.id, qtyOrdered: l.qty, unitPrice: l.unitPrice, lineTotal: l.lineTotal })),
+          create: priced.map((l, i) => ({ lineNo: i + 1, skuId: l.sku.id, qtyOrdered: l.qty, unitPrice: l.unitPrice, lineTotal: l.lineTotal, externalLineId: l.externalLineId })),
         },
       },
       select: { id: true, orderNumber: true },

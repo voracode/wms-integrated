@@ -546,6 +546,8 @@
     "shipStagingShortage": "Faltam artigos embalados na área de preparação. Verifique as localizações de preparação antes da entrega.",
     "noStagingBin": "Este armazém não tem localização de preparação ativa. Crie uma em Dados mestre → Localizações.",
     "orderPriceMismatch": "O mesmo produto aparece duas vezes com preços diferentes. Use uma só linha ou dê-lhes o mesmo preço.",
+    "orderLineIdMismatch": "O mesmo produto aparece duas vezes com ids de linha diferentes. Use uma só linha ou dê-lhes o mesmo id.",
+    "orderLineIdDuplicate": "Dois produtos diferentes usam o mesmo id de linha. Cada linha precisa do seu próprio id.",
     "pickLotBlocked": "Este lote está retido ou bloqueado e não pode ser separado. Confirme 0 unidades para o comunicar como indisponível.",
     "rmaLotBlocked": "Este lote está retido ou bloqueado, por isso os artigos não podem voltar à prateleira como stock vendável. Dê baixa ou devolva ao fornecedor.",
     "categoryUnknown": "Essa categoria de produto não existe ou não está ativa.",
@@ -2573,6 +2575,7 @@
       "orderCancelled": "Uma encomenda de venda foi cancelada",
       "orderShortClosed": "Uma encomenda de venda foi fechada parcialmente (o restante por separar foi cancelado)",
       "orderShipped": "Uma encomenda foi entregue à transportadora (o stock saiu do armazém)",
+      "replenishmentShipped": "Uma encomenda de reposição para a loja da própria unidade saiu do armazém, com o custo de cada linha",
       "pickShort": "Um operador não encontrou todas as unidades de uma tarefa",
       "shipmentCreated": "Foi criada uma etiqueta de expedição (um TMS pode reservar a transportadora)",
       "transferShipped": "Uma transferência entre armazéns saiu do armazém de origem",
@@ -2740,7 +2743,7 @@
       "eventsDescription": "Escolha os eventos que este endpoint recebe.",
       "events": "Eventos",
       "allEvents": "Todos os eventos",
-      "allEventsHint": "Receber todos os eventos, incluindo os que venham a ser acrescentados."
+      "allEventsHint": "Receber todos os eventos, incluindo os que venham a ser acrescentados, exceto replenishment.shipped (leva custos: marque-o para o receber)."
     },
     "headers": {
       "legend": "Cabeçalhos adicionais (opcional)",
@@ -2792,6 +2795,13 @@
       "B2B": "B2B",
       "MANUAL": "Manual"
     },
+    "fulfilment": "Envia para",
+    "fulfilments": {
+      "CUSTOMER": "Clientes (uma venda)",
+      "STORE_REPLENISHMENT": "A loja da própria unidade (reposição)"
+    },
+    "fulfilmentHint": "As encomendas de reposição reabastecem a loja da própria unidade: o envio passa o valor dos bens para inventário em trânsito em vez de lançar custo das mercadorias vendidas. Aplica-se às encomendas feitas depois da alteração.",
+    "fulfilmentLocked": "Só quem gere as finanças pode alterar isto.",
     "sections": {
       "identity": "Identidade",
       "fulfilment": "Stock e cumprimento"
@@ -3269,6 +3279,10 @@
       "finance_gl_cash": {
         "help": "Creditada pela unidade que paga e debitada pela que recebe quando é registado um pagamento entre unidades.",
         "label": "Conta de caixa e bancos"
+      },
+      "finance_gl_inventory_in_transit": {
+        "label": "Conta de inventário em trânsito para lojas",
+        "help": "Debitada quando os bens seguem para a loja da própria unidade numa encomenda de reposição e creditada quando voltam dela. A contabilidade da loja salda-a na receção."
       }
     },
     "units": {

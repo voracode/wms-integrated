@@ -218,7 +218,8 @@ export interface HandOverInput {
 
 /**
  * Hand the closed manifest to the courier. The scanned parcels must be EXACTLY the manifest's parcels. Stock then
- * leaves staging (moving-average / FIFO cost), one COGS journal is booked per shipment, orders become SHIPPED and
+ * leaves staging (moving-average / FIFO cost), one COGS journal is booked per shipment (inventory in transit instead
+ * for a store-replenishment order: the goods stay the unit's), orders become SHIPPED and
  * the ERP / marketplace are told through the outbox. All or nothing.
  */
 export async function handOverManifest(actor: Actor, input: HandOverInput): Promise<{ shipments: number; units: number }> {
@@ -271,11 +272,22 @@ export async function handOverManifest(actor: Actor, input: HandOverInput): Prom
       const items = shipment.packages.flatMap((p) => p.items).sort((a, b) => a.skuId.localeCompare(b.skuId) || (a.batchId ?? "").localeCompare(b.batchId ?? "") || a.id.localeCompare(b.id));
       const lineByLine = new Map<string, Prisma.Decimal>();
       let cogs = new Prisma.Decimal(0);
-      const shippedLines: { sku: string; qty: string }[] = [];
+      // A shop restocked by its own unit: the goods stay the unit's, so their value moves to inventory in transit,
+      // and the shop is told what each order line cost (`replenishment.shipped`, an event endpoints must name) so its
+      // books take over exactly that value. `order.shipped` never carries a cost: every endpoint of the unit gets it.
+      const internal = order.fulfilment === "STORE_REPLENISHMENT";
+      const externalSkus = new Map(
+        (await tx.channelListing.findMany({ where: { salesChannelId: order.salesChannelId, skuId: { in: [...new Set(items.map((i) => i.skuId))] } }, select: { skuId: true, externalSku: true } }))
+          .map((l) => [l.skuId, l.externalSku]),
+      );
+      const shippedLines: { sku: string; qty: string; externalSku: string | null; externalLineId: string | null }[] = [];
+      const costByLine = new Map<string, Prisma.Decimal>();
 
       for (const item of items) {
-        const sku = order.lines.find((l) => l.id === item.salesOrderLineId)?.sku;
-        if (!sku) throw new DomainError("invalidState");
+        const orderLine = order.lines.find((l) => l.id === item.salesOrderLineId);
+        const sku = orderLine?.sku;
+        if (!orderLine || !sku) throw new DomainError("invalidState");
+        let itemCost = new Prisma.Decimal(0);
         const batchId = item.batchId ?? (await defaultBatchId(tx, item.skuId));
         // One unit at a time for serial-numbered goods; the whole quantity otherwise.
         const parts = item.serialNumberId ? [{ qty: new Prisma.Decimal(1), serialNumberId: item.serialNumberId }] : [{ qty: item.qty, serialNumberId: undefined }];
@@ -285,7 +297,7 @@ export async function handOverManifest(actor: Actor, input: HandOverInput): Prom
             const unit = await tx.serialNumber.findUnique({ where: { id: part.serialNumberId }, select: { status: true, bin: { select: { zone: { select: { type: true } } } } } });
             if (!unit || unit.status !== "ALLOCATED" || unit.bin?.zone.type !== "STAGING") throw new DomainError("shipStagingShortage");
           }
-          cogs = cogs.add(await shipFromStaging(tx, {
+          itemCost = itemCost.add(await shipFromStaging(tx, {
             warehouseId: manifest.warehouseId, skuId: item.skuId, batchId, qty: part.qty, costingMethod: sku.costingMethod, serialNumberId: part.serialNumberId,
             shipment: { id: shipment.id, number: shipment.shipmentNumber }, actorId: actor.id, at: now,
           }));
@@ -293,9 +305,22 @@ export async function handOverManifest(actor: Actor, input: HandOverInput): Prom
             await tx.serialNumber.update({ where: { id: part.serialNumberId }, data: { status: "SHIPPED", shippedAt: now, shipmentId: shipment.id, binId: null, warehouseId: null } });
           }
         }
+        cogs = cogs.add(itemCost);
         lineByLine.set(item.salesOrderLineId, (lineByLine.get(item.salesOrderLineId) ?? new Prisma.Decimal(0)).add(item.qty));
-        shippedLines.push({ sku: sku.code, qty: item.qty.toString() });
+        costByLine.set(item.salesOrderLineId, (costByLine.get(item.salesOrderLineId) ?? new Prisma.Decimal(0)).add(itemCost));
+        shippedLines.push({ sku: sku.code, qty: item.qty.toString(), externalSku: externalSkus.get(item.skuId) ?? null, externalLineId: orderLine.externalLineId });
       }
+      // One entry per order line (lots and cartons summed), its value rounded to the cent once; the journal books the
+      // sum of these, so the shop's books and the warehouse's agree to the cent.
+      const replenished = [...lineByLine].map(([lineId, qty]) => {
+        const line = order.lines.find((l) => l.id === lineId)!;
+        const value = (costByLine.get(lineId) ?? new Prisma.Decimal(0)).toDecimalPlaces(2);
+        return {
+          sku: line.sku.code, externalSku: externalSkus.get(line.skuId) ?? null, externalLineId: line.externalLineId, qty: qty.toString(),
+          unitCost: (costByLine.get(lineId) ?? new Prisma.Decimal(0)).div(qty).toDecimalPlaces(4).toFixed(4), cost: value.toFixed(2), value,
+        };
+      }).sort((a, b) => a.sku.localeCompare(b.sku));
+      const transferred = replenished.reduce((s, l) => s.add(l.value), new Prisma.Decimal(0));
       for (const [lineId, qty] of lineByLine) await tx.salesOrderLine.update({ where: { id: lineId }, data: { qtyShipped: { increment: qty } } });
       const fresh = await tx.salesOrderLine.findMany({ where: { salesOrderId: order.id } });
       if (!fresh.every((l) => l.qtyShipped.gte(lineNeed(l)))) throw new DomainError("invalidState");
@@ -315,8 +340,31 @@ export async function handOverManifest(actor: Actor, input: HandOverInput): Prom
           shipment: shipment.shipmentNumber, shippedAt: now.toISOString(), lines: shippedLines,
         },
       });
+      if (internal) {
+        await enqueueEvent(tx, {
+          aggregateType: "SalesOrder", aggregateId: order.id, eventType: "replenishment.shipped", dedupeKey: `replenishment.shipped:${order.id}`,
+          warehouseId: manifest.warehouseId, correlationId: order.orderNumber,
+          payload: {
+            orderNumber: order.orderNumber, channel: (await orderJournalRef(tx, order.id)).channelCode, externalOrderId: order.externalOrderId,
+            awbNumber: shipment.awbNumber, courier: manifest.courier.code, shipment: shipment.shipmentNumber, shippedAt: now.toISOString(),
+            total: transferred.toFixed(2),
+            lines: replenished.map((l) => ({ sku: l.sku, externalSku: l.externalSku, externalLineId: l.externalLineId, qty: l.qty, unitCost: l.unitCost, cost: l.cost })),
+          },
+        });
+      }
       const cogsTotal = cogs.toDecimalPlaces(2);
-      if (cogsTotal.gt(0)) {
+      if (internal) {
+        if (transferred.gt(0)) {
+          await createJournalEntry(tx, {
+            type: "STORE_REPLENISHMENT", warehouseId: manifest.warehouseId, warehouseCode: manifest.warehouse.code, referenceType: "SHIPMENT", referenceId: shipment.id, referenceNo: shipment.shipmentNumber,
+            description: `Stock to shop for ${order.orderNumber}`, at: now, order: await orderJournalRef(tx, order.id),
+            lines: [
+              { account: gl.inventoryInTransit, debit: transferred, description: `In transit ${order.externalOrderId}` },
+              { account: gl.inventory, credit: transferred, description: `Stock out ${shipment.shipmentNumber}` },
+            ],
+          });
+        }
+      } else if (cogsTotal.gt(0)) {
         await createJournalEntry(tx, {
           type: "COGS", warehouseId: manifest.warehouseId, warehouseCode: manifest.warehouse.code, referenceType: "SHIPMENT", referenceId: shipment.id, referenceNo: shipment.shipmentNumber,
           description: `COGS for ${order.orderNumber}`, at: now, order: await orderJournalRef(tx, order.id),

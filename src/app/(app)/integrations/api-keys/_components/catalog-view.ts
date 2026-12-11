@@ -45,6 +45,7 @@ const EVENT_MESSAGE = {
   "order.cancelled": "orderCancelled",
   "order.short_closed": "orderShortClosed",
   "order.shipped": "orderShipped",
+  "replenishment.shipped": "replenishmentShipped",
   "pick.short": "pickShort",
   "shipment.created": "shipmentCreated",
   "transfer.shipped": "transferShipped",
@@ -68,7 +69,7 @@ const EVENT_MESSAGE = {
 
 const EVENT_GROUPS = [
   { group: "inbound", events: ["grn.created", "grn.qc_completed", "grn.completed", "requisition.approved"] },
-  { group: "outbound", events: ["order.received", "order.cancelled", "order.short_closed", "order.shipped", "pick.short", "shipment.created"] },
+  { group: "outbound", events: ["order.received", "order.cancelled", "order.short_closed", "order.shipped", "replenishment.shipped", "pick.short", "shipment.created"] },
   { group: "inventory", events: ["transfer.shipped", "transfer.received", "claim.raised", "claim.decided", "inventory.count_approved", "stock.atp_changed"] },
   { group: "returns", events: ["rma.authorized", "rma.rejected", "rma.cancelled", "rma.received", "rma.completed"] },
   { group: "accounting", events: ["journal.created", "settlement.recorded", "period.closed", "period.reopened"] },

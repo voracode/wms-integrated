@@ -81,7 +81,7 @@ export default async function ChannelPage({ params, searchParams }: Props) {
         ))}
       </dl>
 
-      <ChannelForm action={updateChannelAction} channel={channel} unit={channel.businessUnit} readOnly={!canManage} />
+      <ChannelForm action={updateChannelAction} channel={channel} unit={channel.businessUnit} readOnly={!canManage} canSetFulfilment={can(session.user.role, "finance.manage")} />
 
       {canManage && (
         <Card>

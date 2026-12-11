@@ -297,6 +297,14 @@ enum SalesChannelType {
   MANUAL
 }
 
+/// Who receives what a channel's orders ship. CUSTOMER: goods are sold, shipping books cost of goods sold.
+/// STORE_REPLENISHMENT: the unit's own shop is restocked; goods stay the unit's, so shipping moves their value to
+/// inventory in transit and the shop's own books take it over on receipt.
+enum ChannelFulfilment {
+  CUSTOMER
+  STORE_REPLENISHMENT
+}
+
 enum SalesOrderStatus {
   PENDING
   ALLOCATED
@@ -407,6 +415,7 @@ enum JournalType {
   INTER_UNIT_RETURN
   INTER_UNIT_CLAIM
   INTER_UNIT_SETTLEMENT
+  STORE_REPLENISHMENT
 }
 
 enum TransferKind {
@@ -1128,6 +1137,8 @@ model SalesChannel {
   atpSharePercent Decimal          @default(100) @db.Decimal(5, 2)
   /// Fulfilment promise: order must ship within this many hours of orderedAt.
   slaHours        Int              @default(24)
+  /// Copied onto each new order, so a change applies to orders placed afterwards only.
+  fulfilment      ChannelFulfilment @default(CUSTOMER)
   isActive        Boolean          @default(true)
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
@@ -1745,6 +1756,8 @@ model SalesOrder {
   warehouseId        String           @db.Uuid
   status             SalesOrderStatus @default(PENDING)
   priority           OrderPriority    @default(NORMAL)
+  /// The channel's fulfilment when the order was placed: decides the journals of its shipment and returns.
+  fulfilment         ChannelFulfilment @default(CUSTOMER)
   orderedAt          DateTime
   /// Ship-by deadline (orderedAt + channel SLA). Drives SLA timers in the queue.
   slaDueAt           DateTime

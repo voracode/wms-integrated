@@ -193,6 +193,21 @@ describe("orders and idempotency", () => {
     expect([r1.status, r2.status, r2.headers.get("idempotent-replayed")]).toEqual([422, 422, "true"]);
   });
 
+  it("keeps the channel's own line ids and refuses lines that cannot each keep theirs", async () => {
+    const { key } = await newKey(["orders:write", "orders:read"]);
+    const body = orderBody({ lines: [{ sku: "PCA-TPA-100", qty: 2, externalLineId: "PO-LINE-7" }, { sku: "PCA-TPA-100", qty: 1, externalLineId: "PO-LINE-7" }] });
+    expect((await call(ordersPOST, "POST", "/api/v1/orders", { key, body })).status).toBe(201); // one SKU, one id: merged
+    const fetched = await call(orderGET, "GET", `/api/v1/orders/${body.externalOrderId}?channel=MKT-TL`, { key, params: { externalOrderId: body.externalOrderId } });
+    expect(fetched.json?.data).toMatchObject({ lines: [{ sku: "PCA-TPA-100", externalLineId: "PO-LINE-7", ordered: "3" }] });
+
+    const mismatch = orderBody({ lines: [{ sku: "PCA-TPA-100", qty: 1, externalLineId: "A" }, { sku: "PCA-TPA-100", qty: 1, externalLineId: "B" }] });
+    expect((await call(ordersPOST, "POST", "/api/v1/orders", { key, body: mismatch })).json?.error?.code).toBe("orderLineIdMismatch");
+    const duplicate = orderBody({ lines: [{ sku: "PCA-TPA-100", qty: 1, externalLineId: "A" }, { sku: "PCA-SHA-200", qty: 1, externalLineId: "A" }] });
+    expect((await call(ordersPOST, "POST", "/api/v1/orders", { key, body: duplicate })).json?.error?.code).toBe("orderLineIdDuplicate");
+    const tooLong = orderBody({ lines: [{ sku: "PCA-TPA-100", qty: 1, externalLineId: "x".repeat(81) }] });
+    expect((await call(ordersPOST, "POST", "/api/v1/orders", { key, body: tooLong })).status).toBe(400);
+  });
+
   it("reads and cancels an order through the API, with an audit row that names the API key", async () => {
     const created = await newKey(["orders:write", "orders:read"]);
     const body = orderBody();

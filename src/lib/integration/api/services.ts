@@ -176,7 +176,7 @@ export interface ApiOrderInput {
   shippingMethod?: string | null;
   shippingFee?: number;
   notes?: string | null;
-  lines: { sku: string; qty: number; unitPrice?: number }[];
+  lines: { sku: string; qty: number; unitPrice?: number; externalLineId?: string }[];
 }
 
 /** Resolve the channel's own SKU code (its listing) or the WMS code of a SKU of the channel's unit to a SKU id. */
@@ -217,7 +217,7 @@ export async function createOrderFromApi(actor: Actor, principal: ApiPrincipal, 
           shipToName: input.shipTo.name, shipToPhone: input.shipTo.phone, shipToLine1: input.shipTo.line1, shipToLine2: input.shipTo.line2,
           shipToCity: input.shipTo.city, shipToMunicipality: input.shipTo.municipality, shipToPostalCode: input.shipTo.postalCode, shipToCountry: input.shipTo.country,
           shippingMethod: input.shippingMethod, shippingFee: input.shippingFee, notes: input.notes,
-          lines: input.lines.map((l) => ({ skuId: skuIds.get(l.sku)!, qty: l.qty, unitPrice: l.unitPrice })),
+          lines: input.lines.map((l) => ({ skuId: skuIds.get(l.sku)!, qty: l.qty, unitPrice: l.unitPrice, externalLineId: l.externalLineId })),
           allocate: true,
         },
         actor,
@@ -258,7 +258,7 @@ export async function getOrderForApi(principal: ApiPrincipal, channelCode: strin
     orderNumber: order.orderNumber, channel: order.salesChannel.code, externalOrderId: order.externalOrderId, status: order.status, priority: order.priority,
     orderedAt: order.orderedAt.toISOString(), slaDueAt: order.slaDueAt.toISOString(), shippedAt: order.shippedAt?.toISOString() ?? null, deliveredAt: order.deliveredAt?.toISOString() ?? null,
     total: order.totalAmount.toFixed(2), currency: order.currency,
-    lines: order.lines.map((l) => ({ lineNo: l.lineNo, sku: l.sku.code, ordered: l.qtyOrdered.toString(), allocated: l.qtyAllocated.toString(), picked: l.qtyPicked.toString(), packed: l.qtyPacked.toString(), shipped: l.qtyShipped.toString(), cancelled: l.qtyCancelled.toString() })),
+    lines: order.lines.map((l) => ({ lineNo: l.lineNo, sku: l.sku.code, externalLineId: l.externalLineId, ordered: l.qtyOrdered.toString(), allocated: l.qtyAllocated.toString(), picked: l.qtyPicked.toString(), packed: l.qtyPacked.toString(), shipped: l.qtyShipped.toString(), cancelled: l.qtyCancelled.toString() })),
     shipments: order.shipments.map((s) => ({ shipmentNumber: s.shipmentNumber, status: s.status, courier: s.courier.code, awbNumber: s.awbNumber, handedOverAt: s.handedOverAt?.toISOString() ?? null, deliveredAt: s.deliveredAt?.toISOString() ?? null })),
   };
 }

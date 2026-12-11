@@ -7,7 +7,7 @@ import { DomainError } from "./domain";
 import { enqueueEvent } from "./outbox";
 import { nextNumber } from "./numbering";
 
-export type GlKey = "inventory" | "grni" | "cogs" | "adjustment" | "intercompanyReceivable" | "intercompanyPayable" | "intercompanySales" | "cash";
+export type GlKey = "inventory" | "grni" | "cogs" | "adjustment" | "intercompanyReceivable" | "intercompanyPayable" | "intercompanySales" | "cash" | "inventoryInTransit";
 export interface GlAccount {
   code: string;
   name: string;
@@ -22,6 +22,7 @@ const DEFAULTS: Record<GlKey, GlAccount> = {
   intercompanyPayable: { code: "2150", name: "Intercompany Payable" },
   intercompanySales: { code: "4100", name: "Intercompany Sales" },
   cash: { code: "1000", name: "Cash at Bank" },
+  inventoryInTransit: { code: "1310", name: "Inventory in Transit to Stores" },
 };
 
 const SETTING_KEY: Record<GlKey, string> = {
@@ -33,6 +34,7 @@ const SETTING_KEY: Record<GlKey, string> = {
   intercompanyPayable: "finance.gl.intercompany_payable",
   intercompanySales: "finance.gl.intercompany_sales",
   cash: "finance.gl.cash",
+  inventoryInTransit: "finance.gl.inventory_in_transit",
 };
 
 /** GL account codes from system settings, falling back to the chart-of-accounts defaults. */

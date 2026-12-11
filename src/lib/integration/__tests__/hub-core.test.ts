@@ -7,7 +7,7 @@ import { extractKey } from "../api/auth";
 import { decodeCursor, encodeCursor } from "../api/handler";
 import { hashRequest, KEY_SHAPE } from "../api/idempotency";
 import { backoffDelayMs } from "../backoff";
-import { API_SCOPES, EVENT_TYPES, isApiScope, isEventType } from "../catalog";
+import { API_SCOPES, EVENT_TYPES, isApiScope, isEventType, subscribesTo } from "../catalog";
 import { decodeHeaders, encodeHeaders, headerNames, validateHeaders } from "../headers";
 import { signWebhook, verifyWebhookSignature } from "../signature";
 import { isPrivateAddress, validateWebhookUrl } from "../ssrf";
@@ -176,5 +176,13 @@ describe("catalogs", () => {
     expect(isApiScope("toString")).toBe(false);
     expect(EVENT_TYPES.length).toBeGreaterThan(15);
     expect(API_SCOPES).toContain("tracking:write");
+  });
+
+  it("never sends an event that carries costs through the wildcard: an endpoint must name it", () => {
+    expect(subscribesTo(["*"], "order.shipped")).toBe(true);
+    expect(subscribesTo(["*"], "replenishment.shipped")).toBe(false);
+    expect(subscribesTo(["*", "replenishment.shipped"], "replenishment.shipped")).toBe(true);
+    expect(subscribesTo(["order.shipped"], "replenishment.shipped")).toBe(false);
+    expect(subscribesTo(["replenishment.shipped"], "order.shipped")).toBe(false);
   });
 });
