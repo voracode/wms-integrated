@@ -455,6 +455,78 @@ enum LaborActivity {
 }
 
 // ════════════════════════════════════════════════════════════════════════════
+//  BUSINESS UNITS
+//  The Vorakai group runs one WMS for several companies (business units). Every
+//  warehouse, SKU, supplier, sales channel and integration credential belongs to
+//  exactly one unit, and stock of a SKU may only sit in a warehouse of the SKU's
+//  own unit. The database enforces this (migration 20261211000000_business_units).
+// ════════════════════════════════════════════════════════════════════════════
+
+model BusinessUnit {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  /// Short code used in document prefixes and SKU codes, e.g. VRK, BRD, TTD, LIC.
+  code        String   @unique
+  name        String
+  /// Registered company name printed on documents.
+  legalName   String
+  taxId       String?
+  logoUrl     String?
+  /// Accent colour (#RRGGBB) shown once the unit is selected.
+  accentColor String?
+  currency    String   @default("USD")
+  /// Rows created without a unit fall into the default unit. Exactly one unit is
+  /// the default (partial unique index in the migration).
+  isDefault   Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  brands           Brand[]
+  warehouses       Warehouse[]
+  skus             Sku[]
+  skuCategories    SkuCategory[]
+  suppliers        Supplier[]
+  salesChannels    SalesChannel[]
+  apiKeys          ApiKey[]
+  webhookEndpoints WebhookEndpoint[]
+  userAccess       UserBusinessUnit[]
+
+  @@map("business_units")
+}
+
+/// A product brand managed by one business unit (e.g. Mr. Loriku under Branditall).
+model Brand {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  businessUnitId String   @db.Uuid
+  code           String
+  name           String
+  logoUrl        String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  businessUnit BusinessUnit @relation(fields: [businessUnitId], references: [id], onDelete: Restrict)
+  skus         Sku[]
+
+  @@unique([businessUnitId, code])
+  @@map("brands")
+}
+
+/// Business units a user may work in. Users with allBusinessUnits see every unit.
+model UserBusinessUnit {
+  userId         String   @db.Uuid
+  businessUnitId String   @db.Uuid
+  createdAt      DateTime @default(now())
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  businessUnit BusinessUnit @relation(fields: [businessUnitId], references: [id], onDelete: Cascade)
+
+  @@id([userId, businessUnitId])
+  @@index([businessUnitId])
+  @@map("user_business_units")
+}
+
+// ════════════════════════════════════════════════════════════════════════════
 //  IDENTITY & RBAC
 // ════════════════════════════════════════════════════════════════════════════
 
@@ -468,6 +540,9 @@ model User {
   /// SUPER_ADMIN / FINANCE_AUDITOR style users that see every warehouse
   /// without explicit UserWarehouse rows.
   allWarehouses      Boolean         @default(false)
+  /// Group users (Vorakai management, group finance) that see every business
+  /// unit without explicit UserBusinessUnit rows.
+  allBusinessUnits   Boolean         @default(false)
   employeeCode       String?         @unique
   phone              String?
   locale             AppLocale       @default(en)
@@ -484,6 +559,7 @@ model User {
   defaultWarehouse Warehouse? @relation("UserDefaultWarehouse", fields: [defaultWarehouseId], references: [id], onDelete: SetNull)
 
   warehouseAccess         UserWarehouse[]
+  businessUnitAccess      UserBusinessUnit[]
   ledgerEntries           StockLedger[]         @relation("LedgerPerformedBy")
   purchaseOrdersCreated   PurchaseOrder[]       @relation("PoCreatedBy")
   goodsReceiptsReceived   GoodsReceipt[]        @relation("GrnReceivedBy")
@@ -537,9 +613,12 @@ model UserWarehouse {
 // ════════════════════════════════════════════════════════════════════════════
 
 model Warehouse {
-  id           String   @id @default(uuid(7)) @db.Uuid
-  code         String   @unique
-  name         String
+  id             String   @id @default(uuid(7)) @db.Uuid
+  code           String   @unique
+  name           String
+  /// Owning business unit. Several units' warehouses may share one building as
+  /// separate logical warehouses. Omitted on insert → the default unit.
+  businessUnitId String   @default(dbgenerated("wms_default_business_unit_id()")) @db.Uuid
   addressLine1 String?
   addressLine2 String?
   city         String?
@@ -556,6 +635,7 @@ model Warehouse {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  businessUnit     BusinessUnit          @relation(fields: [businessUnitId], references: [id], onDelete: Restrict)
   usersWithDefault User[]                @relation("UserDefaultWarehouse")
   userAccess       UserWarehouse[]
   zones            Zone[]
@@ -585,6 +665,7 @@ model Warehouse {
   journalEntries   JournalEntry[]
   laborLogs        LaborLog[]
 
+  @@index([businessUnitId])
   @@map("warehouses")
 }
 
@@ -691,6 +772,9 @@ model SkuCategory {
   code                    String           @unique
   name                    String
   parentId                String?          @db.Uuid
+  /// Null = a group-wide category every unit may use; otherwise only SKUs of
+  /// this unit may be filed under it.
+  businessUnitId          String?          @db.Uuid
   defaultTemperatureClass TemperatureClass @default(AMBIENT)
   isActive                Boolean          @default(true)
   createdAt               DateTime         @default(now())
@@ -698,9 +782,11 @@ model SkuCategory {
 
   parent       SkuCategory?  @relation("CategoryTree", fields: [parentId], references: [id])
   children     SkuCategory[] @relation("CategoryTree")
+  businessUnit BusinessUnit? @relation(fields: [businessUnitId], references: [id], onDelete: Restrict)
   skus         Sku[]
   putawayRules PutawayRule[]
 
+  @@index([businessUnitId])
   @@map("sku_categories")
 }
 
@@ -710,6 +796,11 @@ model Sku {
   name                      String
   description               String?
   categoryId                String             @db.Uuid
+  /// Owning business unit; a SKU belongs to exactly one unit. Omitted on insert
+  /// → the default unit.
+  businessUnitId            String             @default(dbgenerated("wms_default_business_unit_id()")) @db.Uuid
+  brandId                   String?            @db.Uuid
+  /// Legacy free-text brand, kept until the UI and API move to brandId.
   brand                     String?
   baseUom                   String             @default("EA")
   unitsPerCase              Int?
@@ -738,7 +829,9 @@ model Sku {
   createdAt                 DateTime           @default(now())
   updatedAt                 DateTime           @updatedAt
 
-  category SkuCategory @relation(fields: [categoryId], references: [id])
+  category     SkuCategory  @relation(fields: [categoryId], references: [id])
+  businessUnit BusinessUnit @relation(fields: [businessUnitId], references: [id], onDelete: Restrict)
+  brandRef     Brand?       @relation(fields: [brandId], references: [id], onDelete: SetNull)
 
   barcodes          SkuBarcode[]
   suppliers         SkuSupplier[]
@@ -765,6 +858,8 @@ model Sku {
 
   @@unique([source, externalId])
   @@index([categoryId])
+  @@index([businessUnitId])
+  @@index([brandId])
   @@index([status])
   @@index([name])
   @@index([abcClass])
@@ -791,6 +886,9 @@ model Supplier {
   id               String         @id @default(uuid(7)) @db.Uuid
   code             String         @unique
   name             String
+  /// Business unit that buys from this supplier (suppliers are per unit).
+  /// Omitted on insert → the default unit.
+  businessUnitId   String         @default(dbgenerated("wms_default_business_unit_id()")) @db.Uuid
   contactName      String?
   email            String?
   phone            String?
@@ -808,6 +906,7 @@ model Supplier {
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
 
+  businessUnit   BusinessUnit          @relation(fields: [businessUnitId], references: [id], onDelete: Restrict)
   skuLinks       SkuSupplier[]
   purchaseOrders PurchaseOrder[]
   goodsReceipts  GoodsReceipt[]
@@ -816,6 +915,7 @@ model Supplier {
   rmaLines       RmaLine[]
 
   @@unique([source, externalId])
+  @@index([businessUnitId])
   @@map("suppliers")
 }
 
@@ -966,6 +1066,9 @@ model SalesChannel {
   code            String           @unique
   name            String
   type            SalesChannelType
+  /// Business unit that sells through this channel; its orders may only use that
+  /// unit's warehouses and SKUs. Omitted on insert → the default unit.
+  businessUnitId  String           @default(dbgenerated("wms_default_business_unit_id()")) @db.Uuid
   /// Percentage of ATP exposed to this channel (100 = everything available).
   atpSharePercent Decimal          @default(100) @db.Decimal(5, 2)
   /// Fulfilment promise: order must ship within this many hours of orderedAt.
@@ -974,9 +1077,11 @@ model SalesChannel {
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 
-  listings ChannelListing[]
-  orders   SalesOrder[]
+  businessUnit BusinessUnit     @relation(fields: [businessUnitId], references: [id], onDelete: Restrict)
+  listings     ChannelListing[]
+  orders       SalesOrder[]
 
+  @@index([businessUnitId])
   @@map("sales_channels")
 }
 
@@ -1976,6 +2081,9 @@ model ApiKey {
   id                 String            @id @default(uuid(7)) @db.Uuid
   name               String
   system             IntegrationSystem
+  /// Business unit whose data this key may read and write. Omitted on insert →
+  /// the default unit. (The API starts enforcing it in phase 3.)
+  businessUnitId     String            @default(dbgenerated("wms_default_business_unit_id()")) @db.Uuid
   keyPrefix          String            @unique
   keyHash            String            @unique
   scopes             String[]          @default([])
@@ -1991,9 +2099,11 @@ model ApiKey {
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
 
-  createdBy User? @relation("ApiKeyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  businessUnit BusinessUnit @relation(fields: [businessUnitId], references: [id], onDelete: Restrict)
+  createdBy    User?        @relation("ApiKeyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([system, isActive])
+  @@index([businessUnitId])
   @@map("api_keys")
 }
 
@@ -2003,6 +2113,9 @@ model WebhookEndpoint {
   id                  String            @id @default(uuid(7)) @db.Uuid
   name                String
   system              IntegrationSystem
+  /// Business unit whose events this endpoint receives. Omitted on insert → the
+  /// default unit. (The dispatcher starts filtering by it in phase 3.)
+  businessUnitId      String            @default(dbgenerated("wms_default_business_unit_id()")) @db.Uuid
   url                 String
   /// Event types this endpoint receives, e.g. grn.created, order.shipped.
   subscribedEvents    String[]          @default([])
@@ -2022,10 +2135,12 @@ model WebhookEndpoint {
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
 
-  createdBy  User?             @relation("EndpointCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  deliveries WebhookDelivery[]
+  businessUnit BusinessUnit      @relation(fields: [businessUnitId], references: [id], onDelete: Restrict)
+  createdBy    User?             @relation("EndpointCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  deliveries   WebhookDelivery[]
 
   @@index([system, isActive])
+  @@index([businessUnitId])
   @@map("webhook_endpoints")
 }
 

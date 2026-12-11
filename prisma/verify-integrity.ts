@@ -122,6 +122,20 @@ async function main(): Promise<void> {
          WHERE pl."qtyReceived" <> COALESCE(g.qty, 0)`,
     },
     {
+      // The business-unit triggers refuse new mismatches; this also catches rows written while a trigger was off.
+      name: "Stock, cost layers and allocations of a SKU sit only in warehouses of the SKU's business unit",
+      violations: () => db.$queryRaw`
+        SELECT x.kind, x."warehouseId", x."skuId" FROM (
+          SELECT 'balance' AS kind, "warehouseId", "skuId" FROM stock_balances WHERE "qtyOnHand" <> 0
+          UNION ALL SELECT 'cost_layer', "warehouseId", "skuId" FROM cost_layers WHERE "qtyRemaining" > 0
+          UNION ALL SELECT 'allocation', "warehouseId", "skuId" FROM stock_allocations WHERE status = 'ACTIVE'
+          UNION ALL SELECT 'valuation', "warehouseId", "skuId" FROM inventory_valuations WHERE "qtyOnHand" <> 0
+        ) x
+          JOIN skus s ON s.id = x."skuId"
+          JOIN warehouses w ON w.id = x."warehouseId"
+         WHERE s."businessUnitId" <> w."businessUnitId"`,
+    },
+    {
       name: "Append-only guards are active on stock_ledger and audit_logs",
       violations: async () => {
         // Each probe runs inside a transaction that is ALWAYS rolled back, so a

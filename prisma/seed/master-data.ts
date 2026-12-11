@@ -18,14 +18,18 @@ import type {
   Zone,
   ZoneType,
   AppLocale,
+  BusinessUnit,
 } from "../../src/generated/prisma/client";
 
+import { seedBusinessUnits, upsertBrand, type BusinessUnitCode } from "./business-units";
 import { D, ean13, type Db } from "./context";
 
 export type WarehouseKey = "DIL" | "BCU";
 export type UserKey = "admin" | "manager" | "controller" | "operator1" | "operator2" | "operator3" | "auditor";
 
 export interface MasterRefs {
+  /** The demo warehouses, catalogue, suppliers and channels all belong to Vorakai (the default unit). */
+  units: Record<BusinessUnitCode, BusinessUnit>;
   warehouses: Record<WarehouseKey, Warehouse>;
   zones: Map<string, Zone>; // key: "DIL:AMB"
   bins: Map<string, Bin>; // key: "DIL:A-01-1"
@@ -421,8 +425,9 @@ async function seedSuppliers(db: Db): Promise<Map<string, Supplier>> {
 
 async function seedCatalogue(
   db: Db,
-  refs: Pick<MasterRefs, "warehouses" | "bins" | "suppliers">,
+  refs: Pick<MasterRefs, "units" | "warehouses" | "bins" | "suppliers">,
 ): Promise<{ skus: Map<string, Sku>; defaultBatches: Map<string, Batch> }> {
+  const businessUnitId = refs.units.VRK.id;
   const categories = new Map<string, string>();
   for (const c of CATEGORIES) {
     const category = await db.skuCategory.upsert({
@@ -440,10 +445,13 @@ async function seedCatalogue(
     const categoryId = categories.get(spec.category);
     const supplier = refs.suppliers.get(spec.supplier);
     if (!categoryId || !supplier) throw new Error(`Bad reference in SKU ${spec.code}`);
+    const brand = spec.brand ? await upsertBrand(db, businessUnitId, spec.brand) : null;
 
     const data = {
       name: spec.name,
       categoryId,
+      businessUnitId,
+      brandId: brand?.id ?? null,
       brand: spec.brand ?? null,
       baseUom: spec.uom ?? "EA",
       unitsPerCase: spec.caseQty ?? null,
@@ -662,6 +670,8 @@ async function seedUsers(
         locale: spec.locale,
         employeeCode: spec.code,
         allWarehouses: spec.allWarehouses ?? false,
+        // Group-wide users see every business unit; the others the units of the warehouses they work in.
+        allBusinessUnits: spec.allWarehouses ?? false,
         defaultWarehouseId: firstWarehouse ? warehouses[firstWarehouse].id : warehouses.DIL.id,
         passwordChangedAt: new Date(),
         mustChangePassword: options.adminOnly,
@@ -679,19 +689,29 @@ async function seedUsers(
         update: {},
       });
     }
+    for (const businessUnitId of new Set(spec.warehouses.map((key) => warehouses[key].businessUnitId))) {
+      await db.userBusinessUnit.upsert({
+        where: { userId_businessUnitId: { userId: user.id, businessUnitId } },
+        create: { userId: user.id, businessUnitId },
+        update: {},
+      });
+    }
   }
   return users;
 }
 
 export async function seedMasterData(db: Db, options: { password: string; adminOnly?: boolean }): Promise<MasterRefs> {
+  // Business units first: warehouses, suppliers and channels below are created without a unit and fall into the
+  // default unit (Vorakai).
+  const units = await seedBusinessUnits(db);
   const warehouses = await seedWarehouses(db);
   const { zones, bins } = await seedLayout(db, warehouses);
   await seedPutawayRules(db, { warehouses, zones });
   const suppliers = await seedSuppliers(db);
-  const { skus, defaultBatches } = await seedCatalogue(db, { warehouses, bins, suppliers });
+  const { skus, defaultBatches } = await seedCatalogue(db, { units, warehouses, bins, suppliers });
   const { channels, couriers } = await seedChannelsAndCouriers(db, skus);
   await seedSettings(db);
   const users = await seedUsers(db, warehouses, options.password, { adminOnly: options.adminOnly ?? false });
 
-  return { warehouses, zones, bins, skus, defaultBatches, suppliers, channels, couriers, users };
+  return { units, warehouses, zones, bins, skus, defaultBatches, suppliers, channels, couriers, users };
 }
