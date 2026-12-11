@@ -1,0 +1,211 @@
+import { ArrowRight, Ban, Check, PackageCheck, Send, Truck } from "lucide-react";
+import type { Metadata } from "next";
+import { getLocale, getTranslations } from "next-intl/server";
+import { notFound } from "next/navigation";
+
+import { ActionForm, Field } from "@/components/forms/action-form";
+import { Notice } from "@/components/layout/notice";
+import { PageHeader } from "@/components/layout/page-header";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatDateTime } from "@/lib/datetime";
+import { getDb } from "@/lib/db";
+import { formatQuantity } from "@/lib/format";
+import { loadPutawayContext } from "@/lib/inbound/putaway";
+import { planPutaway } from "@/lib/inbound/putaway-engine";
+import { hasWarehouseAccess, requirePermission } from "@/lib/rbac/guards";
+import { can } from "@/lib/rbac/permissions";
+import { isUuid } from "@/lib/validation";
+
+import { approveTransferAction, cancelTransferAction, receiveTransferAction, requestTransferAction, shipTransferAction } from "../actions";
+
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("inventory.transfers"))("detailTitle") };
+}
+
+export default async function TransferPage({ params, searchParams }: Props) {
+  const session = await requirePermission("inventory.transfer.manage");
+  const [{ id }, raw, t, locale] = await Promise.all([params, searchParams, getTranslations("inventory.transfers"), getLocale()]);
+  if (!isUuid(id)) notFound();
+
+  const db = getDb();
+  const transfer = await db.stockTransfer.findUnique({
+    where: { id },
+    include: {
+      fromWarehouse: { select: { code: true, name: true } },
+      toWarehouse: { select: { code: true, name: true } },
+      createdBy: { select: { name: true } },
+      approvedBy: { select: { name: true } },
+      lines: {
+        orderBy: { lineNo: "asc" },
+        include: { sku: { select: { code: true, name: true } }, batch: { select: { batchNo: true, isDefault: true } }, fromBin: { select: { code: true } }, toBin: { select: { code: true } } },
+      },
+    },
+  });
+  // Visible to people who can see either end of the move.
+  if (!transfer || !(hasWarehouseAccess(session.user, transfer.fromWarehouseId) || hasWarehouseAccess(session.user, transfer.toWarehouseId))) notFound();
+
+  const role = session.user.role;
+  const atSource = hasWarehouseAccess(session.user, transfer.fromWarehouseId);
+  const atDestination = hasWarehouseAccess(session.user, transfer.toWarehouseId);
+  const canApprove = can(role, "inventory.count.approve");
+  const status = transfer.status;
+  const fmt = (v: { toString(): string }) => formatQuantity(v.toString(), locale);
+
+  const requested = transfer.lines.reduce((s, l) => s + l.qtyRequested.toNumber(), 0);
+  const shipped = transfer.lines.reduce((s, l) => s + l.qtyShipped.toNumber(), 0);
+  const received = transfer.lines.reduce((s, l) => s + l.qtyReceived.toNumber(), 0);
+
+  // Where each arriving line would best go: the same engine that suggests putaway bins.
+  const receiving = (status === "IN_TRANSIT" || status === "PARTIALLY_RECEIVED") && atDestination;
+  const suggestions = new Map<string, string>();
+  if (receiving) {
+    const pending = transfer.lines.filter((l) => l.qtyShipped.gt(l.qtyReceived));
+    const context = await loadPutawayContext(db, transfer.toWarehouseId, pending.map((l) => l.skuId));
+    const binCodes = new Map(context.bins.map((b) => [b.id, b.code]));
+    for (const line of pending) {
+      const [first] = planPutaway(context, line.skuId, line.qtyShipped.sub(line.qtyReceived).toNumber(), "AVAILABLE");
+      const code = first?.recommendation.binId ? binCodes.get(first.recommendation.binId) : undefined;
+      if (code) suggestions.set(line.id, code);
+    }
+  }
+
+  const form = (action: (formData: FormData) => Promise<void>, label: string, icon: React.ReactNode, variant: "default" | "outline" | "ghost" = "outline", danger = false) => (
+    <form action={action}>
+      <input type="hidden" name="id" value={transfer.id} />
+      <Button type="submit" variant={variant} className={danger ? "text-destructive hover:text-destructive" : undefined}>
+        {icon}
+        {label}
+      </Button>
+    </form>
+  );
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <PageHeader
+        title={<span className="font-mono">{transfer.transferNumber}</span>}
+        description={
+          <span className="inline-flex items-center gap-2">
+            {transfer.fromWarehouse.name}
+            <ArrowRight className="size-4" aria-hidden />
+            {transfer.toWarehouse.name}
+          </span>
+        }
+        back={{ href: "/inventory/transfers", label: t("title") }}
+        actions={
+          <>
+            <StatusBadge status={status} className="h-8 px-3 text-sm" />
+            {status === "DRAFT" && atSource && form(requestTransferAction, t("request"), <Send aria-hidden />, "default")}
+            {status === "REQUESTED" && atSource && canApprove && form(approveTransferAction, t("approve"), <Check aria-hidden />, "default")}
+            {status === "APPROVED" && atSource && form(shipTransferAction, t("ship"), <Truck aria-hidden />, "default")}
+            {(status === "DRAFT" || status === "REQUESTED" || status === "APPROVED") && atSource && form(cancelTransferAction, t("cancel"), <Ban aria-hidden />, "ghost", true)}
+          </>
+        }
+      />
+      <Notice searchParams={raw} />
+
+      <dl className="grid gap-x-8 gap-y-3 rounded-xl border bg-card p-5 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          [t("createdBy"), transfer.createdBy?.name ?? "—"],
+          [t("approvedBy"), transfer.approvedBy?.name ?? "—"],
+          [t("shippedAt"), transfer.shippedAt ? formatDateTime(transfer.shippedAt, locale) : "—"],
+          [t("receivedAt"), transfer.receivedAt ? formatDateTime(transfer.receivedAt, locale) : "—"],
+        ].map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="mt-0.5 text-sm font-medium">{value}</dd>
+          </div>
+        ))}
+        {transfer.notes && (
+          <div className="sm:col-span-2 lg:col-span-4">
+            <dt className="text-xs text-muted-foreground">{t("notes")}</dt>
+            <dd className="mt-0.5 text-sm">{transfer.notes}</dd>
+          </div>
+        )}
+      </dl>
+
+      <Card className="gap-0 overflow-hidden py-0">
+        <CardHeader className="border-b py-4">
+          <CardTitle className="text-base">{t("sections.lines")}</CardTitle>
+        </CardHeader>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("columns.sku")}</TableHead>
+              <TableHead>{t("columns.batch")}</TableHead>
+              <TableHead>{t("columns.fromBin")}</TableHead>
+              <TableHead className="text-right">{t("columns.requested")}</TableHead>
+              <TableHead className="text-right">{t("columns.shipped")}</TableHead>
+              <TableHead className="text-right">{t("columns.received")}</TableHead>
+              <TableHead>{t("columns.toBin")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {transfer.lines.map((line) => (
+              <TableRow key={line.id}>
+                <TableCell>
+                  <span className="font-mono font-medium">{line.sku.code}</span>
+                  <span className="ml-2 text-muted-foreground">{line.sku.name}</span>
+                </TableCell>
+                <TableCell className="font-mono text-xs">{line.batch.isDefault ? "—" : line.batch.batchNo}</TableCell>
+                <TableCell className="font-mono text-xs">{line.fromBin?.code ?? "—"}</TableCell>
+                <TableCell className="tabular text-right">{fmt(line.qtyRequested)}</TableCell>
+                <TableCell className="tabular text-right">{line.qtyShipped.isZero() ? "—" : fmt(line.qtyShipped)}</TableCell>
+                <TableCell className="tabular text-right">{line.qtyReceived.isZero() ? "—" : fmt(line.qtyReceived)}</TableCell>
+                <TableCell className="font-mono text-xs">{line.toBin?.code ?? "—"}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+          <TableFooter>
+            <TableRow>
+              <TableCell colSpan={3} className="font-medium">{t("total")}</TableCell>
+              <TableCell className="tabular text-right font-medium">{formatQuantity(requested, locale)}</TableCell>
+              <TableCell className="tabular text-right font-medium">{shipped > 0 ? formatQuantity(shipped, locale) : "—"}</TableCell>
+              <TableCell className="tabular text-right font-medium">{received > 0 ? formatQuantity(received, locale) : "—"}</TableCell>
+              <TableCell />
+            </TableRow>
+          </TableFooter>
+        </Table>
+      </Card>
+
+      {receiving && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <PackageCheck className="size-4 text-brand-teal" aria-hidden />
+              {t("receiveTitle")}
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">{t("receiveHint")}</p>
+          </CardHeader>
+          <CardContent>
+            <ActionForm action={receiveTransferAction} hidden={{ id: transfer.id }} submitLabel={t("receive")}>
+              <ul className="space-y-4">
+                {transfer.lines
+                  .filter((l) => l.qtyShipped.gt(l.qtyReceived))
+                  .map((line) => {
+                    const remaining = line.qtyShipped.sub(line.qtyReceived);
+                    return (
+                      <li key={line.id} className="grid gap-3 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_8rem_11rem] sm:items-end">
+                        <div className="min-w-0 text-sm">
+                          <p className="truncate">
+                            <span className="font-mono font-medium">{line.sku.code}</span> <span className="text-muted-foreground">{line.sku.name}</span>
+                          </p>
+                          <p className="text-xs text-muted-foreground">{t("remaining", { qty: fmt(remaining) })}</p>
+                        </div>
+                        <Field name={`qty_${line.id}`} label={t("receiveQty")} inputMode="decimal" defaultValue={remaining.toString()} className="text-right" />
+                        <Field name={`bin_${line.id}`} label={t("receiveBin")} defaultValue={suggestions.get(line.id) ?? ""} autoComplete="off" className="font-mono" hint={suggestions.has(line.id) ? t("suggested") : undefined} />
+                      </li>
+                    );
+                  })}
+              </ul>
+            </ActionForm>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

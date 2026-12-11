@@ -1,0 +1,281 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design tokens — "Modern Industrial SaaS".
+ * Brand colours are sampled from the WMS logo artwork itself:
+ *   navy   #234477   (the "WMS" lettering and the cube's left edge)
+ *   teal   #17908b   (the cube's right edge and the data node)
+ *   amber  #e68c2d   (the flow arrow and the lower-right corner)
+ *   slate  #1f272d   (the dark artwork's panel — used for the dark theme surfaces)
+ * Light surfaces are cool neutrals tinted toward the navy; dark surfaces are the
+ * logo's slate. Semantic tokens follow the shadcn/ui contract so components added
+ * in later phases pick them up unchanged.
+ */
+:root {
+  --radius: 0.5rem;
+
+  --background: #f4f7fa;
+  --foreground: #13233b;
+  --card: #ffffff;
+  --card-foreground: #13233b;
+  --popover: #ffffff;
+  --popover-foreground: #13233b;
+
+  --primary: #234477;
+  --primary-foreground: #ffffff;
+  --secondary: #e6edf5;
+  --secondary-foreground: #1b3357;
+  --muted: #edf1f6;
+  --muted-foreground: #566a85;
+  --accent: #dff1ef;
+  --accent-foreground: #0b5b58;
+
+  --destructive: #c8283c;
+  --destructive-foreground: #ffffff;
+  --success: #1a7f4b;
+  --success-foreground: #ffffff;
+  --warning: #b3560c;
+  --warning-foreground: #ffffff;
+  --info: #2b6cb0;
+  --info-foreground: #ffffff;
+
+  --border: #dae2eb;
+  --input: #c4cfdc;
+  --ring: #3d68a8;
+
+  --brand-navy: #234477;
+  --brand-teal: #17908b;
+  --brand-amber: #e68c2d;
+
+  --chart-1: #234477;
+  --chart-2: #17908b;
+  --chart-3: #e68c2d;
+  --chart-4: #5b93cf;
+  --chart-5: #c8283c;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1b3357;
+  --sidebar-primary: #234477;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e6edf5;
+  --sidebar-accent-foreground: #1b3357;
+  --sidebar-border: #dae2eb;
+  --sidebar-ring: #3d68a8;
+}
+
+.dark {
+  --background: #1b2228;
+  --foreground: #e9eff4;
+  --card: #222b32;
+  --card-foreground: #e9eff4;
+  --popover: #222b32;
+  --popover-foreground: #e9eff4;
+
+  --primary: #8fb0e4;
+  --primary-foreground: #0e1a2c;
+  --secondary: #2b363f;
+  --secondary-foreground: #e9eff4;
+  --muted: #28323a;
+  --muted-foreground: #9aa9b6;
+  --accent: #1c4744;
+  --accent-foreground: #8fe3d8;
+
+  --destructive: #f0626f;
+  --destructive-foreground: #1a0a0d;
+  --success: #4cc98a;
+  --success-foreground: #06240f;
+  --warning: #f0a04b;
+  --warning-foreground: #2a1a02;
+  --info: #72aef0;
+  --info-foreground: #08182e;
+
+  --border: #323d46;
+  --input: #3b4752;
+  --ring: #8fb0e4;
+
+  --brand-navy: #8fb0e4;
+  --brand-teal: #27b3a7;
+  --brand-amber: #f0a04b;
+
+  --chart-1: #8fb0e4;
+  --chart-2: #27b3a7;
+  --chart-3: #f0a04b;
+  --chart-4: #b09be0;
+  --chart-5: #f0626f;
+
+  --sidebar: #1f272d;
+  --sidebar-foreground: #e9eff4;
+  --sidebar-primary: #8fb0e4;
+  --sidebar-primary-foreground: #0e1a2c;
+  --sidebar-accent: #2b363f;
+  --sidebar-accent-foreground: #e9eff4;
+  --sidebar-border: #323d46;
+  --sidebar-ring: #8fb0e4;
+}
+
+@theme inline {
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans",
+    sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-brand-navy: var(--brand-navy);
+  --color-brand-teal: var(--brand-teal);
+  --color-brand-amber: var(--brand-amber);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+/*
+ * Sign-in brand panel. It is dark in both themes (it frames the white-on-slate logo), so it uses the
+ * logo artwork's own navy and slate directly rather than the theme tokens.
+ */
+.auth-hero {
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 38%, #2a4d86 0%, rgba(35, 68, 119, 0.55) 45%, transparent 75%),
+    linear-gradient(180deg, #162847 0%, #101c2f 55%, #0b1320 100%);
+}
+.auth-hero-dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1.2px);
+  background-size: 26px 26px;
+  mask-image: radial-gradient(circle at 50% 45%, #000 0%, transparent 70%);
+}
+
+/*
+ * Dashboard hero. Like the sign-in panel it stays dark in both themes, so the white lettering and the
+ * orbiting nodes always have the same contrast. The teal and amber glows echo the logo.
+ */
+.dash-hero {
+  background:
+    radial-gradient(ellipse 55% 130% at 88% -10%, rgba(23, 144, 139, 0.42), transparent 62%),
+    radial-gradient(ellipse 45% 110% at 0% 110%, rgba(230, 140, 45, 0.2), transparent 62%),
+    linear-gradient(115deg, #162f58 0%, #234477 52%, #1b6a74 125%);
+}
+.dash-hero-dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(100deg, #000 0%, transparent 70%);
+}
+
+/* Cards rise into place one after another. "backwards" (not "both") so hover transforms still work afterwards. */
+.dash-rise {
+  animation: dash-rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@keyframes dash-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+/* A group of rising children takes its turns from their position, unless a child sets --i itself. */
+.dash-stagger > :nth-child(2) { --i: 1; }
+.dash-stagger > :nth-child(3) { --i: 2; }
+.dash-stagger > :nth-child(4) { --i: 3; }
+.dash-stagger > :nth-child(5) { --i: 4; }
+.dash-stagger > :nth-child(6) { --i: 5; }
+.dash-stagger > :nth-child(7) { --i: 6; }
+@media (prefers-reduced-motion: reduce) {
+  .dash-rise {
+    animation: none;
+  }
+}
+
+/*
+ * Orbiting data-point nodes on the sign-in brand panel. Each ring has a wrapper the size of the ring
+ * that turns about its centre; the node sits on the wrapper's top edge, so it travels along the ring.
+ * The base transform is the resting position (upper left), which reduced-motion users keep.
+ */
+.auth-orbit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin-top: calc(var(--orbit-size) / -2);
+  margin-left: calc(var(--orbit-size) / -2);
+  width: var(--orbit-size);
+  height: var(--orbit-size);
+  transform: rotate(var(--orbit-start));
+  animation: auth-orbit-turn var(--orbit-duration) linear infinite;
+  animation-direction: var(--orbit-direction, normal);
+  will-change: transform;
+}
+.auth-orbit-node {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%);
+}
+@keyframes auth-orbit-turn {
+  to {
+    transform: rotate(calc(var(--orbit-start) + 360deg));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-orbit {
+    animation: none;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  /* Quantities, SKUs and barcodes must line up in dense tables. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
