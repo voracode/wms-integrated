@@ -258,9 +258,25 @@
     transform: rotate(calc(var(--orbit-start) + 360deg));
   }
 }
+/* A group company's logo tile, seated on an orbit ring at a fixed angle and kept upright. */
+.auth-orbit-seat {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(var(--seat-angle)) translateY(calc(var(--seat-radius) * -1)) rotate(calc(var(--seat-angle) * -1));
+}
+.auth-orbit-seat > * {
+  transition: transform 300ms ease;
+}
+.auth-orbit-seat > *:hover {
+  transform: translateY(-3px) scale(1.06);
+}
 @media (prefers-reduced-motion: reduce) {
   .auth-orbit {
     animation: none;
+  }
+  .auth-orbit-seat > * {
+    transition: none;
   }
 }
 

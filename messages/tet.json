@@ -152,7 +152,10 @@
     "hidePassword": "Subar liafuan-pase",
     "accessLogged": "Tama hotu rejistu hodi seguransa.",
     "backOffice": "Back office",
-    "passwordChanged": "Ita-nia liafuan-pase troka ona. Tama ho liafuan-pase foun."
+    "passwordChanged": "Ita-nia liafuan-pase troka ona. Tama ho liafuan-pase foun.",
+    "groupHeading": "Parte husi grupu Vorakai",
+    "groupCompanies": "Kompañia sira grupu Vorakai nian",
+    "groupCaption": "Back office ida de'it ba kompañia hotu iha grupu."
   },
   "roles": {
     "SUPER_ADMIN": "Super Admin",

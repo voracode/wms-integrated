@@ -152,7 +152,10 @@
     "hidePassword": "Hide password",
     "accessLogged": "Sign-ins are recorded for security.",
     "backOffice": "Back office",
-    "passwordChanged": "Your password was changed. Sign in with your new password."
+    "passwordChanged": "Your password was changed. Sign in with your new password.",
+    "groupHeading": "Part of the Vorakai group",
+    "groupCompanies": "Vorakai group companies",
+    "groupCaption": "One back office for every company in the group."
   },
   "roles": {
     "SUPER_ADMIN": "Super Admin",

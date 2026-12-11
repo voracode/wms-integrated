@@ -152,7 +152,10 @@
     "hidePassword": "Ocultar palavra-passe",
     "accessLogged": "Os inícios de sessão ficam registados por segurança.",
     "backOffice": "Back office",
-    "passwordChanged": "A sua palavra-passe foi alterada. Inicie sessão com a nova palavra-passe."
+    "passwordChanged": "A sua palavra-passe foi alterada. Inicie sessão com a nova palavra-passe.",
+    "groupHeading": "Parte do grupo Vorakai",
+    "groupCompanies": "Empresas do grupo Vorakai",
+    "groupCaption": "Um único back office para todas as empresas do grupo."
   },
   "roles": {
     "SUPER_ADMIN": "Super administrador",

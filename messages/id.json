@@ -152,7 +152,10 @@
     "hidePassword": "Sembunyikan kata sandi",
     "accessLogged": "Setiap proses masuk dicatat demi keamanan.",
     "backOffice": "Back office",
-    "passwordChanged": "Kata sandi Anda telah diubah. Masuk dengan kata sandi baru."
+    "passwordChanged": "Kata sandi Anda telah diubah. Masuk dengan kata sandi baru.",
+    "groupHeading": "Bagian dari grup Vorakai",
+    "groupCompanies": "Perusahaan grup Vorakai",
+    "groupCaption": "Satu back office untuk semua perusahaan dalam grup."
   },
   "roles": {
     "SUPER_ADMIN": "Super Admin",
