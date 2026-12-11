@@ -39,6 +39,8 @@ const db = getDb();
 let admin: Actor;
 let dil: { id: string; code: string };
 let bin: { id: string };
+/** The seeded unit every test key belongs to (the seed's warehouses, SKUs and channels are all VRK). */
+let vrkId: string;
 
 async function actorFor(email: string): Promise<Actor> {
   const user = await db.user.findUniqueOrThrow({ where: { email }, include: { warehouseAccess: true } });
@@ -46,7 +48,7 @@ async function actorFor(email: string): Promise<Actor> {
 }
 
 async function newKey(scopes: ApiScope[], over: { rate?: number; system?: string } = {}) {
-  const created = await createApiKey(admin, { name: `API test ${randomUUID().slice(0, 8)}`, system: over.system ?? "MARKETPLACE", scopes, rateLimitPerMinute: over.rate ?? 1_000, expiresAt: null });
+  const created = await createApiKey(admin, { businessUnitId: vrkId, name: `API test ${randomUUID().slice(0, 8)}`, system: over.system ?? "MARKETPLACE", scopes, rateLimitPerMinute: over.rate ?? 1_000, expiresAt: null });
   return { ...created };
 }
 
@@ -73,6 +75,7 @@ const orderBody = (over: Record<string, unknown> = {}) => ({
 
 beforeAll(async () => {
   admin = await actorFor("admin@wms.local");
+  vrkId = (await db.businessUnit.findUniqueOrThrow({ where: { code: "VRK" }, select: { id: true } })).id;
   dil = await db.warehouse.findUniqueOrThrow({ where: { code: "DIL" }, select: { id: true, code: true } });
   const zone = await db.zone.upsert({ where: { warehouseId_code: { warehouseId: dil.id, code: "APT" } }, create: { warehouseId: dil.id, code: "APT", name: "API test shelves", type: "STORAGE" }, update: {} });
   bin = await db.bin.upsert({ where: { warehouseId_code: { warehouseId: dil.id, code: "APT-01" } }, create: { warehouseId: dil.id, zoneId: zone.id, code: "APT-01", pickSequence: 9_900, sizeClass: "LARGE" }, update: {}, select: { id: true } });
@@ -224,14 +227,14 @@ describe("master data and purchase orders (ERP)", () => {
 
     const created = await call(skusPOST, "POST", "/api/v1/skus", { key, body: sku });
     expect(created.status).toBe(201);
-    const row = await db.sku.findUniqueOrThrow({ where: { code }, include: { batches: true, barcodes: true } });
+    const row = await db.sku.findFirstOrThrow({ where: { code }, include: { batches: true, barcodes: true } });
     expect(row).toMatchObject({ source: "ERP", externalId: sku.externalId, trackingType: "NONE" });
     expect(row.batches.map((b) => b.isDefault)).toEqual([true]);
     expect(row.barcodes).toHaveLength(1);
 
     const updated = await call(skusPOST, "POST", "/api/v1/skus", { key, body: { ...sku, name: "Imported Widget v2", listPrice: 5 } });
     expect(updated.status).toBe(200);
-    expect((await db.sku.findUniqueOrThrow({ where: { code } })).name).toBe("Imported Widget v2");
+    expect((await db.sku.findFirstOrThrow({ where: { code } })).name).toBe("Imported Widget v2");
 
     expect((await call(skusPOST, "POST", "/api/v1/skus", { key, body: { ...sku, trackingType: "SERIAL" } })).json?.error?.code).toBe("skuImmutableField");
     expect((await call(skusPOST, "POST", "/api/v1/skus", { key, body: { ...sku, categoryCode: "NOPE" } })).json?.error?.code).toBe("categoryUnknown");
@@ -269,7 +272,7 @@ describe("available to promise (marketplace)", () => {
     const erp = (await newKey(["skus:write"], { system: "ERP" })).key;
     const code = `ATP-${randomUUID().slice(0, 8).toUpperCase()}`;
     await call(skusPOST, "POST", "/api/v1/skus", { key: erp, body: { code, externalId: `e-${code}`, name: "ATP widget", categoryCode: "GRO" } });
-    const sku = await db.sku.findUniqueOrThrow({ where: { code }, include: { batches: true } });
+    const sku = await db.sku.findFirstOrThrow({ where: { code }, include: { batches: true } });
     const channel = await db.salesChannel.findFirstOrThrow({ where: { code: "MKT-TL" } });
     await db.channelListing.create({ data: { salesChannelId: channel.id, skuId: sku.id, externalSku: `MKT-${code}` } });
 
@@ -302,7 +305,7 @@ describe("shipments (TMS)", () => {
   async function handedOverShipment(status: "HANDED_OVER" | "LABEL_CREATED" = "HANDED_OVER") {
     const channel = await db.salesChannel.findFirstOrThrow({ where: { code: "MKT-TL" } });
     const courier = await db.courier.findFirstOrThrow({ where: { code: "DILI-EXP" } });
-    const sku = await db.sku.findUniqueOrThrow({ where: { code: "PCA-TPA-100" } });
+    const sku = await db.sku.findFirstOrThrow({ where: { code: "PCA-TPA-100" } });
     const uid = randomUUID().slice(0, 8);
     const order = await db.salesOrder.create({
       data: {
@@ -420,7 +423,7 @@ describe("accounting and ERP feeds", () => {
 
 describe("review regressions", () => {
   async function restrictedKey(scopes: ApiScope[], channels: string[]) {
-    return createApiKey(admin, { name: `API restricted ${randomUUID().slice(0, 8)}`, system: "MARKETPLACE", scopes, rateLimitPerMinute: 1_000, expiresAt: null, allowedChannels: channels });
+    return createApiKey(admin, { businessUnitId: vrkId, name: `API restricted ${randomUUID().slice(0, 8)}`, system: "MARKETPLACE", scopes, rateLimitPerMinute: 1_000, expiresAt: null, allowedChannels: channels });
   }
 
   it("keeps a channel-restricted key inside its channels (orders, stock and shipments)", async () => {
@@ -456,7 +459,7 @@ describe("review regressions", () => {
     const full = (await newKey(["tracking:write"], { system: "TMS" })).key;
     const channel = await db.salesChannel.findFirstOrThrow({ where: { code: "MKT-TL" } });
     const courier = await db.courier.findFirstOrThrow({ where: { code: "DILI-EXP" } });
-    const sku = await db.sku.findUniqueOrThrow({ where: { code: "PCA-TPA-100" } });
+    const sku = await db.sku.findFirstOrThrow({ where: { code: "PCA-TPA-100" } });
     const uid = randomUUID().slice(0, 8);
     const order = await db.salesOrder.create({
       data: { orderNumber: `SO-RR-${uid}`, salesChannelId: channel.id, externalOrderId: `RR-${uid}`, warehouseId: dil.id, status: "SHIPPED", orderedAt: new Date(), slaDueAt: new Date(), customerName: "T", shipToName: "T", shipToLine1: "Rua", lines: { create: [{ lineNo: 1, skuId: sku.id, qtyOrdered: 1 }] } },
@@ -482,7 +485,7 @@ describe("review regressions", () => {
     const erp = (await newKey(["skus:write"], { system: "ERP" })).key;
     const code = `SHL-${randomUUID().slice(0, 8).toUpperCase()}`;
     await call(skusPOST, "POST", "/api/v1/skus", { key: erp, body: { code, externalId: `e-${code}`, name: "Shelf life widget", categoryCode: "GRO", minRemainingShelfLifeDays: 10 } });
-    const sku = await db.sku.findUniqueOrThrow({ where: { code }, include: { batches: true } });
+    const sku = await db.sku.findFirstOrThrow({ where: { code }, include: { batches: true } });
     const fresh = sku.batches[0]!;
     const shortLived = await db.batch.create({ data: { skuId: sku.id, batchNo: "SHORT", expiryDate: dateOnlyFromToday(3) } }); // not expired, but too close for a 10-day promise
     await db.$transaction(async (tx) => {
@@ -502,7 +505,7 @@ describe("review regressions", () => {
     const erp = (await newKey(["skus:write"], { system: "ERP" })).key;
     const code = `PUB-${randomUUID().slice(0, 8).toUpperCase()}`;
     await call(skusPOST, "POST", "/api/v1/skus", { key: erp, body: { code, externalId: `e-${code}`, name: "Announced widget", categoryCode: "GRO" } });
-    const sku = await db.sku.findUniqueOrThrow({ where: { code }, include: { batches: true } });
+    const sku = await db.sku.findFirstOrThrow({ where: { code }, include: { batches: true } });
     const channel = await db.salesChannel.findFirstOrThrow({ where: { code: "WEB-TL" } });
     const listing = await db.channelListing.create({ data: { salesChannelId: channel.id, skuId: sku.id, externalSku: `WEB-${code}` } });
     // The publisher reads the channel's default warehouse, so stock goes where it looks (first active warehouse by code).
@@ -570,11 +573,11 @@ describe("review regressions", () => {
     const code = `PRT-${randomUUID().slice(0, 8).toUpperCase()}`;
     const base = { code, externalId: `e-${code}`, name: "Partial widget", categoryCode: "GRO" };
     await call(skusPOST, "POST", "/api/v1/skus", { key, body: { ...base, listPrice: 9.5, standardCost: 4.25, brand: "Acme", barcodes: [{ barcode: `77${Date.now()}`, packQty: 1 }] } });
-    const created = await db.sku.findUniqueOrThrow({ where: { code }, include: { barcodes: true } });
+    const created = await db.sku.findFirstOrThrow({ where: { code }, include: { barcodes: true } });
 
     const renamed = await call(skusPOST, "POST", "/api/v1/skus", { key, body: { ...base, name: "Renamed widget" } }); // price, cost, brand and barcodes omitted
     expect(renamed.status).toBe(200);
-    const after = await db.sku.findUniqueOrThrow({ where: { code }, include: { barcodes: true } });
+    const after = await db.sku.findFirstOrThrow({ where: { code }, include: { barcodes: true } });
     expect(after.name).toBe("Renamed widget");
     expect(after.listPrice?.toString()).toBe(created.listPrice?.toString());
     expect(after.standardCost?.toString()).toBe(created.standardCost?.toString());

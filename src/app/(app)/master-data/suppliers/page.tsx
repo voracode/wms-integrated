@@ -18,7 +18,8 @@ import { getDb } from "@/lib/db";
 import { clampPage, pageWindow, parseListParams, type ListConfig, type RawSearchParams } from "@/lib/list-params";
 import { requirePermission } from "@/lib/rbac/guards";
 import { can } from "@/lib/rbac/permissions";
-import { unitWhere } from "@/lib/unit-context";
+import { UnitTag } from "@/components/data/unit-tag";
+import { getUnitScope, unitWhere } from "@/lib/unit-context";
 import { getWarehouseScope } from "@/lib/warehouse-context";
 
 import { activateSuppliersAction, deactivateSuppliersAction } from "./actions";
@@ -64,8 +65,9 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
     orderBy: [{ [params.sort]: params.dir }, { code: "asc" }],
     ...pageWindow(params),
     // The open-order count only covers warehouses the user may see (the deactivation guard itself counts all).
-    include: { _count: { select: { skuLinks: true, purchaseOrders: { where: { status: { in: [...OPEN_PO] }, warehouseId: { in: scope.ids } } } } } },
+    include: { businessUnit: { select: { code: true } }, _count: { select: { skuLinks: true, purchaseOrders: { where: { status: { in: [...OPEN_PO] }, warehouseId: { in: scope.ids } } } } } },
   });
+  const groupMode = !(await getUnitScope()).current;
 
   const sort = (label: string, field: string, className?: string) => (
     <SortHeader label={label} field={field} basePath={BASE} params={params} config={CONFIG} className={className} />
@@ -153,6 +155,7 @@ export default async function SuppliersPage({ searchParams }: { searchParams: Pr
                       <Link href={`${BASE}/${supplier.id}`} className="font-mono font-medium text-primary hover:underline">
                         {supplier.code}
                       </Link>
+                      <UnitTag code={supplier.businessUnit.code} show={groupMode} />
                     </TableCell>
                     <TableCell className="font-medium">{supplier.name}</TableCell>
                     <TableCell className="text-muted-foreground">{supplier.contactName ?? "—"}</TableCell>

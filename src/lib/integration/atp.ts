@@ -16,12 +16,14 @@ import type { ApiPrincipal } from "./api/auth";
  */
 
 const BATCH = 100;
-/** The hub itself reads the ATP like an unrestricted key would. */
-const INTERNAL: ApiPrincipal = { keyId: "internal", name: "atp-publisher", system: "MARKETPLACE", scopes: [], channels: [], rateLimitPerMinute: 0 };
+/** The hub itself reads the ATP like an unrestricted key of the channel's business unit would. */
+const internalPrincipal = (channel: { businessUnitId: string; businessUnit: { code: string } }): ApiPrincipal => ({
+  keyId: "internal", name: "atp-publisher", system: "MARKETPLACE", businessUnitId: channel.businessUnitId, businessUnitCode: channel.businessUnit.code, scopes: [], channels: [], rateLimitPerMinute: 0,
+});
 
 export async function publishAtpChanges(): Promise<{ channels: number; changes: number }> {
   const db = getDb();
-  const channels = await db.salesChannel.findMany({ where: { isActive: true, listings: { some: { isActive: true } } }, select: { id: true, code: true } });
+  const channels = await db.salesChannel.findMany({ where: { isActive: true, listings: { some: { isActive: true } } }, select: { id: true, code: true, businessUnitId: true, businessUnit: { select: { code: true } } } });
   let changes = 0;
 
   for (const channel of channels) {
@@ -31,7 +33,7 @@ export async function publishAtpChanges(): Promise<{ channels: number; changes: 
     const changed: { listingId: string; row: AtpRow; previous: Prisma.Decimal | null }[] = [];
     let cursor: string | undefined;
     do {
-      const page = await availableToPromise({ principal: INTERNAL, channelCode: channel.code, cursor, limit: 500 });
+      const page = await availableToPromise({ principal: internalPrincipal(channel), channelCode: channel.code, cursor, limit: 500 });
       for (const row of page.items) {
         const listing = row.externalSku ? known.get(row.externalSku) : undefined;
         if (!listing) continue;
@@ -58,7 +60,7 @@ export async function publishAtpChanges(): Promise<{ channels: number; changes: 
         if (won.length === 0) return 0;
         await enqueueEvent(tx, {
           aggregateType: "SalesChannel", aggregateId: channel.id, eventType: "stock.atp_changed", dedupeKey: `stock.atp_changed:${channel.id}:${at.getTime()}:${i}`,
-          correlationId: channel.code,
+          correlationId: channel.code, businessUnitId: channel.businessUnitId,
           payload: { channel: channel.code, at: at.toISOString(), changes: won.map((c) => ({ sku: c.row.sku, externalSku: c.row.externalSku, atp: c.row.atp, previous: c.previous?.toString() ?? null })) },
         });
         return won.length;

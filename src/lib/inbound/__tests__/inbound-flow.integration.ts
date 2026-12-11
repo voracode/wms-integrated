@@ -94,9 +94,9 @@ beforeAll(async () => {
   outsider = { ...operator, warehouseIds: [], allWarehouses: false };
 
   dil = await db.warehouse.findUniqueOrThrow({ where: { code: "DIL" }, select: { id: true, code: true } });
-  supplierId = (await db.supplier.findUniqueOrThrow({ where: { code: "SUP-STPL" } })).id;
+  supplierId = (await db.supplier.findFirstOrThrow({ where: { code: "SUP-STPL" } })).id;
   for (const code of ["BEV-WTR-600", "GRO-RIC-25", "ELE-CHG-C20", "FRO-CHK-1K"]) {
-    sku[code] = await db.sku.findUniqueOrThrow({ where: { code }, select: { id: true, code: true } });
+    sku[code] = await db.sku.findFirstOrThrow({ where: { code }, select: { id: true, code: true } });
   }
   waterCaseBarcode = (await db.skuBarcode.findFirstOrThrow({ where: { skuId: sku["BEV-WTR-600"]!.id, packQty: 24 } })).barcode;
   waterUnitBarcode = (await db.skuBarcode.findFirstOrThrow({ where: { skuId: sku["BEV-WTR-600"]!.id, packQty: 1 } })).barcode;

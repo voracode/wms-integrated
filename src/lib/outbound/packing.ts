@@ -74,7 +74,7 @@ export async function scanPackItem(actor: Actor, input: ScanPackInput): Promise<
     if (pkg.status !== "OPEN") throw new DomainError("packageClosed");
     const order = await lockOrder(tx, pkg.salesOrderId);
 
-    const scanned = await resolveSkuCode(tx, input.code);
+    const scanned = await resolveSkuCode(tx, pkg.warehouseId, input.code);
     if (!scanned) throw new DomainError("unknownCode");
     const { sku } = scanned;
     const units = times * scanned.packQty;

@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 
 import { Field, FieldSelect } from "@/components/forms/action-form";
 import { FormSection } from "@/components/forms/form-section";
+import { UnitField } from "@/components/forms/unit-field";
 import { ALL_EVENTS } from "@/lib/integration/catalog";
 import { MAX_CUSTOM_HEADERS } from "@/lib/integration/headers";
 
@@ -23,7 +24,7 @@ export interface EndpointDefaults {
  * The fields of the endpoint form, shared by "new endpoint" and "edit endpoint". They render inside an `ActionForm`.
  * `storedHeaderNames` are the NAMES of the headers already saved: their values are never read into this page.
  */
-export async function EndpointFields({ editing, defaults, storedHeaderNames }: { editing: boolean; defaults?: EndpointDefaults; storedHeaderNames?: readonly string[] }) {
+export async function EndpointFields({ editing, defaults, storedHeaderNames, unit }: { editing: boolean; defaults?: EndpointDefaults; storedHeaderNames?: readonly string[]; unit?: { code: string; name: string } }) {
   const [t, tSystem] = await Promise.all([getTranslations("hubAdmin"), getTranslations("system")]);
   const subscribed = defaults?.subscribedEvents ?? [];
   const all = subscribed.includes(ALL_EVENTS);
@@ -32,6 +33,7 @@ export async function EndpointFields({ editing, defaults, storedHeaderNames }: {
     <>
       <FormSection title={t("endpointForm.sections.details")}>
         <Field name="name" label={t("endpointForm.name")} required defaultValue={defaults?.name} maxLength={120} autoFocus={!editing} hint={t("endpointForm.nameHint")} />
+        <UnitField locked={editing ? unit : undefined} />
         <FieldSelect
           name="system"
           label={t("endpointForm.system")}

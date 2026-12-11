@@ -8,7 +8,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { getDb } from "../../db";
 import { DomainError, type Actor } from "../../domain";
+import type { ApiPrincipal } from "../../integration/api/auth";
 import { acknowledgeRequisition } from "../../integration/api/services";
+
+/** An ERP key of the unit that owns the seeded DIL warehouse. */
+async function erp(): Promise<ApiPrincipal> {
+  const dil = await getDb().warehouse.findUniqueOrThrow({ where: { code: "DIL" }, select: { businessUnitId: true } });
+  return { keyId: "test", name: "test", system: "ERP", businessUnitId: dil.businessUnitId, businessUnitCode: "VRK", scopes: [], channels: [], rateLimitPerMinute: 0 };
+}
 import { approveRequisition, cancelRequisition, draftRequisitions, rejectRequisition, reorderSuggestions } from "../requisitions";
 
 const db = getDb();
@@ -92,10 +99,10 @@ describe("requisitions", () => {
     await rejects(cancelRequisition(manager, pr.id), "invalidState"); // and final from here
 
     // The ERP confirms with its own reference; a second, different reference is refused.
-    await rejects(acknowledgeRequisition(manager, "PR-NOPE-0000-00000", "X"), "notFound");
-    expect(await acknowledgeRequisition(manager, pr.prNumber, "ERP-PR-9001")).toEqual({ prNumber: pr.prNumber, status: "SENT_TO_ERP" });
-    expect(await acknowledgeRequisition(manager, pr.prNumber, "ERP-PR-9001")).toMatchObject({ status: "SENT_TO_ERP" }); // same again is harmless
-    await rejects(acknowledgeRequisition(manager, pr.prNumber, "ERP-PR-OTHER"), "requisitionReferenceSet");
+    await rejects(acknowledgeRequisition(manager, await erp(), "PR-NOPE-0000-00000", "X"), "notFound");
+    expect(await acknowledgeRequisition(manager, await erp(), pr.prNumber, "ERP-PR-9001")).toEqual({ prNumber: pr.prNumber, status: "SENT_TO_ERP" });
+    expect(await acknowledgeRequisition(manager, await erp(), pr.prNumber, "ERP-PR-9001")).toMatchObject({ status: "SENT_TO_ERP" }); // same again is harmless
+    await rejects(acknowledgeRequisition(manager, await erp(), pr.prNumber, "ERP-PR-OTHER"), "requisitionReferenceSet");
     expect(await db.purchaseRequisition.findUniqueOrThrow({ where: { id: pr.id } })).toMatchObject({ status: "SENT_TO_ERP", externalRef: "ERP-PR-9001" });
   });
 

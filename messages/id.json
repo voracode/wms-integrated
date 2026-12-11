@@ -131,7 +131,8 @@
     "channels": "Kanal penjualan",
     "users": "Pengguna & peran",
     "auditTrail": "Jejak audit",
-    "settings": "Pengaturan"
+    "settings": "Pengaturan",
+    "businessUnits": "Unit usaha"
   },
   "auth": {
     "signInTitle": "Masuk ke WMS",
@@ -602,7 +603,12 @@
     "userAllUnitsRole": "Hanya super administrator atau auditor keuangan yang boleh melihat semua unit usaha.",
     "userNeedsUnit": "Berikan pengguna minimal satu unit usaha.",
     "userUnitUnknown": "Salah satu unit usaha yang dipilih tidak ada.",
-    "userWarehouseOutsideUnits": "Setiap gudang (dan gudang default) harus milik salah satu unit usaha pengguna."
+    "userWarehouseOutsideUnits": "Setiap gudang (dan gudang default) harus milik salah satu unit usaha pengguna.",
+    "businessUnitCodeInvalid": "Kode unit harus 2–10 huruf kapital atau angka.",
+    "businessUnitDuplicate": "Unit usaha dengan kode ini sudah ada.",
+    "businessUnitAccentInvalid": "Warna aksen harus berbentuk #RRGGBB.",
+    "businessUnitCurrencyInvalid": "Mata uang harus kode tiga huruf seperti USD.",
+    "businessUnitDefaultInactive": "Unit usaha bawaan tidak bisa dinonaktifkan."
   },
   "search": {
     "label": "Pencarian global",
@@ -1059,7 +1065,8 @@
       "noPickFace": "Tanpa pick face tetap",
       "stocked": "Disimpan di sini",
       "stockedHint": "Hapus centang jika gudang ini tidak pernah menyimpan item."
-    }
+    },
+    "brands": "Brand"
   },
   "inbound": {
     "po": {
@@ -3140,5 +3147,47 @@
     "unitAccess": "Unit usaha",
     "unitAccessHint": "Pengguna hanya melihat gudang, SKU, pemasok, dan kanal milik unit ini. Gudang unit lain diabaikan.",
     "noUnits": "Tidak ada unit usaha"
+  },
+  "brands": {
+    "title": "Brand",
+    "description": "Brand yang dijual setiap unit usaha. Brand SKU ditautkan ke sini saat nama brand-nya disimpan.",
+    "empty": "Belum ada brand di unit yang sedang ditampilkan.",
+    "skus": "SKU",
+    "new": "Brand baru",
+    "newDescription": "Brand milik satu unit usaha; kodenya dibuat dari nama.",
+    "create": "Buat brand",
+    "nameHint": "Seperti tertulis di produk, mis. Mr. Loriku.",
+    "logo": "Logo",
+    "logoHint": "File di aplikasi (/brand/ml.png) atau alamat https://. Opsional."
+  },
+  "adminUnits": {
+    "title": "Unit usaha",
+    "description": "Perusahaan-perusahaan dalam grup. Setiap unit memiliki gudang, SKU, pemasok, kanal, dan integrasinya sendiri.",
+    "new": "Unit usaha baru",
+    "newDescription": "Perusahaan baru dalam grup. Beri pengguna akses lewat Pengguna & peran.",
+    "create": "Buat unit",
+    "sections": {
+      "identity": "Perusahaan",
+      "identityLook": "Logo dan warna"
+    },
+    "lookDescription": "Ditampilkan di pemilih unit dan bilah atas saat unit dipilih.",
+    "codeHint": "2–10 huruf kapital atau angka, mis. BRD. Dipakai di nomor dokumen; tidak bisa diubah nanti.",
+    "legalName": "Nama resmi",
+    "legalNameHint": "Nama perusahaan terdaftar yang dicetak di dokumen.",
+    "currency": "Mata uang",
+    "activeHint": "Unit yang dinonaktifkan hilang dari pemilih unit, dan API key-nya berhenti bekerja.",
+    "defaultAlwaysActive": "Ini unit bawaan (data tanpa unit masuk ke sini), jadi selalu aktif.",
+    "logo": "Logo",
+    "logoHint": "File di aplikasi (/brand/vrk.png) atau alamat https://.",
+    "accent": "Warna aksen",
+    "accentHint": "#RRGGBB, mis. #E3262B.",
+    "default": "Bawaan",
+    "counts": {
+      "warehouses": "Gudang",
+      "skus": "SKU",
+      "suppliers": "Pemasok",
+      "channels": "Kanal",
+      "brands": "Brand"
+    }
   }
 }

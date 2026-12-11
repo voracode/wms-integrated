@@ -8,6 +8,7 @@ import { currentActor, domainErrorCode, domainFormState, errorQuery } from "@/li
 import { formError, formValues, parseForm } from "@/lib/form-state";
 import { createEndpoint, pingEndpoint, rotateEndpointSecret, setEndpointActive, updateEndpoint, type EndpointInput } from "@/lib/integration/admin";
 import { ALL_EVENTS, isEventType } from "@/lib/integration/catalog";
+import { resolveTargetUnit } from "@/lib/unit-context";
 import { isUuid, num, oneOf, text } from "@/lib/validation";
 
 import { checkedValues, INTEGRATION_SYSTEMS, type HubFormState } from "../api-keys/_components/hub-shared";
@@ -84,7 +85,7 @@ export async function createEndpointAction(_previous: HubFormState, formData: Fo
   if (!read.ok) return read.state;
 
   try {
-    const created = await createEndpoint(actor, read.input);
+    const created = await createEndpoint(actor, { ...read.input, businessUnitId: await resolveTargetUnit(values.businessUnitId) });
     revalidatePath(LIST);
     // The signing secret travels back in this result only: no redirect, no URL, no cookie.
     return { status: "idle", secret: created.secret };

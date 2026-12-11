@@ -131,7 +131,8 @@
     "channels": "Kanál faan",
     "users": "Utilizadór no knaar",
     "auditTrail": "Rejistu auditoria",
-    "settings": "Konfigurasaun"
+    "settings": "Konfigurasaun",
+    "businessUnits": "Unidade negósiu"
   },
   "auth": {
     "signInTitle": "Tama ba WMS",
@@ -602,7 +603,12 @@
     "userAllUnitsRole": "So super administradór ka auditór finansas mak bele haree unidade negósiu hotu.",
     "userNeedsUnit": "Fó ba utilizadór unidade negósiu ida pelumenus.",
     "userUnitUnknown": "Unidade negósiu ida ne'ebé hili la eziste.",
-    "userWarehouseOutsideUnits": "Armazén hotu (no armazén padraun) tenke pertense ba unidade negósiu ida husi utilizadór nian."
+    "userWarehouseOutsideUnits": "Armazén hotu (no armazén padraun) tenke pertense ba unidade negósiu ida husi utilizadór nian.",
+    "businessUnitCodeInvalid": "Kódigu unidade tenke letra boot ka númeru 2–10.",
+    "businessUnitDuplicate": "Unidade negósiu ho kódigu ne'e iha ona.",
+    "businessUnitAccentInvalid": "Kór destake tenke hanesan #RRGGBB.",
+    "businessUnitCurrencyInvalid": "Moeda tenke kódigu letra tolu hanesan USD.",
+    "businessUnitDefaultInactive": "Unidade negósiu padraun labele hamate."
   },
   "search": {
     "label": "Buka jerál",
@@ -1059,7 +1065,8 @@
       "noPickFace": "La iha pick face fixu",
       "stocked": "Rai iha ne'e",
       "stockedHint": "Hasai marka se armazén ne'e nunka rai sasán ne'e."
-    }
+    },
+    "brands": "Marka"
   },
   "inbound": {
     "po": {
@@ -3140,5 +3147,47 @@
     "unitAccess": "Unidade negósiu",
     "unitAccessHint": "Utilizadór haree de'it armazén, SKU, fornesedór no kanál husi unidade sira-ne'e. Armazén husi unidade seluk la konta.",
     "noUnits": "La iha unidade negósiu"
+  },
+  "brands": {
+    "title": "Marka",
+    "description": "Marka sira-ne'ebé unidade negósiu ida-idak fa'an. Marka SKU nian liga iha ne'e bainhira rai naran marka.",
+    "empty": "Seidauk iha marka iha unidade sira-ne'ebé ita haree.",
+    "skus": "SKU",
+    "new": "Marka foun",
+    "newDescription": "Marka ne'e pertense ba unidade negósiu ida; kódigu halo husi naran.",
+    "create": "Kria marka",
+    "nameHint": "Hanesan hakerek iha produtu, ez. Mr. Loriku.",
+    "logo": "Logo",
+    "logoHint": "Ficheiru iha aplikasaun (/brand/ml.png) ka enderesu https://. Opsionál."
+  },
+  "adminUnits": {
+    "title": "Unidade negósiu",
+    "description": "Kompañia sira iha grupu. Ida-idak iha armazén, SKU, fornesedór, kanál no integrasaun rasik.",
+    "new": "Unidade negósiu foun",
+    "newDescription": "Kompañia foun iha grupu. Fó asesu ba uzuáriu sira iha Uzuáriu & papél.",
+    "create": "Kria unidade",
+    "sections": {
+      "identity": "Kompañia",
+      "identityLook": "Logo no kór"
+    },
+    "lookDescription": "Hatudu iha hili-unidade no bar leten bainhira unidade hili ona.",
+    "codeHint": "Letra boot ka númeru 2–10, ez. BRD. Uza iha númeru dokumentu; labele muda depois.",
+    "legalName": "Naran legál",
+    "legalNameHint": "Naran kompañia rejistadu ne'ebé imprime iha dokumentu.",
+    "currency": "Moeda",
+    "activeHint": "Unidade ne'ebé hamate lakon husi hili-unidade, no nia xave API para servisu.",
+    "defaultAlwaysActive": "Ida-ne'e unidade padraun (rejistu sein unidade tama iha ne'e), entaun sempre ativu.",
+    "logo": "Logo",
+    "logoHint": "Ficheiru iha aplikasaun (/brand/vrk.png) ka enderesu https://.",
+    "accent": "Kór destake",
+    "accentHint": "#RRGGBB, ez. #E3262B.",
+    "default": "Padraun",
+    "counts": {
+      "warehouses": "Armazén",
+      "skus": "SKU",
+      "suppliers": "Fornesedór",
+      "channels": "Kanál",
+      "brands": "Marka"
+    }
   }
 }

@@ -118,7 +118,7 @@ beforeAll(async () => {
   stagingId = (await db.bin.findFirstOrThrow({ where: { warehouseId: dil.id, zone: { type: "STAGING" } }, orderBy: { code: "asc" } })).id;
   returnsBinId = (await db.bin.findFirstOrThrow({ where: { warehouseId: dil.id, zone: { type: "RETURNS" } }, orderBy: { code: "asc" } })).id;
   for (const code of ["PCA-SHA-200", "PCA-TPA-100", "PHA-PAR-500", "PHA-ORS-SAC", "GRO-NDL-70", "ELE-CHG-C20"]) {
-    const row = await db.sku.findUniqueOrThrow({ where: { code }, select: { id: true, code: true } });
+    const row = await db.sku.findFirstOrThrow({ where: { code }, select: { id: true, code: true } });
     sku[code] = { ...row, defaultBatchId: (await db.batch.findFirstOrThrow({ where: { skuId: row.id, isDefault: true }, select: { id: true } })).id };
   }
   // Shelves of my own at the far end of the walking route, so these tests never share a bin (or its capacity) with the

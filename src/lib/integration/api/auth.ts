@@ -8,6 +8,9 @@ export interface ApiPrincipal {
   keyId: string;
   name: string;
   system: IntegrationSystem;
+  /** The business unit the key belongs to: every read and write is limited to that unit's data. */
+  businessUnitId: string;
+  businessUnitCode: string;
   scopes: ApiScope[];
   /** Sales channel codes the key is limited to; empty = every channel. */
   channels: string[];
@@ -39,12 +42,13 @@ export function extractKey(authorization: string | null, xApiKey: string | null)
 export async function authenticateApiKey(key: string | null, ip: string | null): Promise<ApiPrincipal | null> {
   if (!key) return null;
   const db = getDb();
-  const row = await db.apiKey.findUnique({ where: { keyPrefix: key.slice(0, PREFIX_LENGTH) } });
+  const row = await db.apiKey.findUnique({ where: { keyPrefix: key.slice(0, PREFIX_LENGTH) }, include: { businessUnit: { select: { code: true, isActive: true } } } });
   const matches = verifyApiKey(key, row?.keyHash ?? sha256Hex("no such key"));
   if (!row || !matches) return null;
 
   const now = new Date();
-  if (!row.isActive || row.revokedAt || (row.expiresAt && row.expiresAt <= now)) return null;
+  // A key of a unit that has been switched off is switched off with it.
+  if (!row.isActive || !row.businessUnit.isActive || row.revokedAt || (row.expiresAt && row.expiresAt <= now)) return null;
 
   // Bookkeeping at most once a minute per key, so a busy integration is not slowed by a write per request.
   if (!row.lastUsedAt || now.getTime() - row.lastUsedAt.getTime() > TOUCH_INTERVAL_MS) {
@@ -53,5 +57,5 @@ export async function authenticateApiKey(key: string | null, ip: string | null):
       data: { lastUsedAt: now, lastUsedIp: ip?.slice(0, 64) ?? null },
     });
   }
-  return { keyId: row.id, name: row.name, system: row.system, scopes: row.scopes.filter(isApiScope), channels: row.allowedChannels, rateLimitPerMinute: row.rateLimitPerMinute };
+  return { keyId: row.id, name: row.name, system: row.system, businessUnitId: row.businessUnitId, businessUnitCode: row.businessUnit.code, scopes: row.scopes.filter(isApiScope), channels: row.allowedChannels, rateLimitPerMinute: row.rateLimitPerMinute };
 }

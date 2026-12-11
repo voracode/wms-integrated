@@ -4,6 +4,7 @@ import { todayInDili } from "../../datetime";
 import { getDb } from "../../db";
 import { auditAs, DomainError, type Actor } from "../../domain";
 import { createPurchaseOrder } from "../../inbound/purchase-orders";
+import { brandIdFor } from "../../master-data/brands";
 import { cancelOrder, createSalesOrderTx } from "../../outbound/orders";
 import { mayUseChannel, type ApiPrincipal } from "./auth";
 
@@ -12,6 +13,9 @@ import { mayUseChannel, type ApiPrincipal } from "./auth";
  * without HTTP. Everything an integration may change goes through the same domain services as the screens (orders,
  * purchase orders) or is a narrow, validated write of its own (SKU master data, journal and requisition acknowledgements,
  * carrier tracking) that writes an audit row marked as an API action.
+ *
+ * Every key belongs to one business unit, and every lookup here is made among that unit's rows: codes (SKU, supplier)
+ * are unique per unit, and a document of another unit answers exactly like one that does not exist.
  */
 
 /** A field that was not sent keeps its stored value; one sent as null is cleared. */
@@ -48,14 +52,17 @@ export interface SkuInput {
   barcodes?: { barcode: string; packQty?: number; isPrimary?: boolean }[];
 }
 
-/** Create or update a SKU by code. SKUs entered in the WMS itself are never overwritten by an integration. */
+/** Create or update a SKU of the key's unit by code. SKUs entered in the WMS itself are never overwritten by an integration. */
 export async function upsertSku(actor: Actor, principal: ApiPrincipal, input: SkuInput): Promise<{ id: string; code: string; created: boolean }> {
   const source = sourceOf(principal);
+  const businessUnitId = principal.businessUnitId;
   try {
     return await getDb().$transaction(async (tx) => {
-      const category = await tx.skuCategory.findFirst({ where: { code: input.categoryCode, isActive: true }, select: { id: true } });
+      // A group-wide category, or one of the key's unit.
+      const category = await tx.skuCategory.findFirst({ where: { code: input.categoryCode, isActive: true, OR: [{ businessUnitId: null }, { businessUnitId }] }, select: { id: true } });
       if (!category) throw new DomainError("categoryUnknown");
-      const existing = await tx.sku.findUnique({ where: { code: input.code } });
+      const existing = await tx.sku.findUnique({ where: { businessUnitId_code: { businessUnitId, code: input.code } } });
+      const brand = keep(input.brand, existing?.brand);
 
       // Fields that decide how stock of the SKU is held cannot change under existing stock.
       const fixed = existing
@@ -69,7 +76,8 @@ export async function upsertSku(actor: Actor, principal: ApiPrincipal, input: Sk
         name: input.name,
         description: keep(input.description, existing?.description),
         categoryId: category.id,
-        brand: keep(input.brand, existing?.brand),
+        brand,
+        brandId: await brandIdFor(tx, businessUnitId, brand),
         unitsPerCase: keep(input.unitsPerCase, existing?.unitsPerCase),
         shelfLifeDays: keep(input.shelfLifeDays, existing?.shelfLifeDays),
         minRemainingShelfLifeDays: keep(input.minRemainingShelfLifeDays, existing?.minRemainingShelfLifeDays),
@@ -91,6 +99,7 @@ export async function upsertSku(actor: Actor, principal: ApiPrincipal, input: Sk
             data: {
               ...data,
               code: input.code,
+              businessUnitId,
               source,
               externalId: input.externalId,
               baseUom: input.baseUom ?? "EA",
@@ -102,7 +111,7 @@ export async function upsertSku(actor: Actor, principal: ApiPrincipal, input: Sk
       if (!existing) await tx.batch.create({ data: { skuId: sku.id, batchNo: "DEFAULT", isDefault: true, notes: "System batch for untracked stock" } });
 
       for (const [index, barcode] of (input.barcodes ?? []).entries()) {
-        const taken = await tx.skuBarcode.findUnique({ where: { barcode: barcode.barcode } });
+        const taken = await tx.skuBarcode.findUnique({ where: { businessUnitId_barcode: { businessUnitId, barcode: barcode.barcode } } });
         if (taken && taken.skuId !== sku.id) throw new DomainError("barcodeTaken", { barcode: barcode.barcode });
         const hasPrimary = (await tx.skuBarcode.count({ where: { skuId: sku.id, isPrimary: true } })) > 0;
         const fields = { packQty: barcode.packQty ?? taken?.packQty ?? 1, isPrimary: barcode.isPrimary ?? (taken ? taken.isPrimary : !hasPrimary && index === 0) };
@@ -133,12 +142,12 @@ export interface ApiPurchaseOrderInput {
 export async function createPurchaseOrderFromApi(actor: Actor, principal: ApiPrincipal, input: ApiPurchaseOrderInput): Promise<{ id: string; poNumber: string }> {
   const db = getDb();
   const [supplier, warehouse] = await Promise.all([
-    db.supplier.findFirst({ where: { code: input.supplierCode, isActive: true }, select: { id: true } }),
-    db.warehouse.findFirst({ where: { code: input.warehouseCode, isActive: true }, select: { id: true } }),
+    db.supplier.findFirst({ where: { code: input.supplierCode, businessUnitId: principal.businessUnitId, isActive: true }, select: { id: true } }),
+    db.warehouse.findFirst({ where: { code: input.warehouseCode, businessUnitId: principal.businessUnitId, isActive: true }, select: { id: true } }),
   ]);
   if (!supplier) throw new DomainError("invalidSupplier");
   if (!warehouse) throw new DomainError("warehouseRequired");
-  const skus = await db.sku.findMany({ where: { code: { in: input.lines.map((l) => l.skuCode) } }, select: { id: true, code: true } });
+  const skus = await db.sku.findMany({ where: { code: { in: input.lines.map((l) => l.skuCode) }, businessUnitId: principal.businessUnitId }, select: { id: true, code: true } });
   const byCode = new Map(skus.map((s) => [s.code, s.id]));
   if (input.lines.some((l) => !byCode.has(l.skuCode))) throw new DomainError("unknownCode");
   try {
@@ -169,13 +178,13 @@ export interface ApiOrderInput {
   lines: { sku: string; qty: number; unitPrice?: number }[];
 }
 
-/** Resolve the channel's own SKU code (its listing) or the WMS code to a SKU id. */
-async function resolveOrderSkus(channelId: string, codes: string[]): Promise<Map<string, string>> {
+/** Resolve the channel's own SKU code (its listing) or the WMS code of a SKU of the channel's unit to a SKU id. */
+async function resolveOrderSkus(channelId: string, businessUnitId: string, codes: string[]): Promise<Map<string, string>> {
   const db = getDb();
   const listings = await db.channelListing.findMany({ where: { salesChannelId: channelId, externalSku: { in: codes }, isActive: true }, select: { externalSku: true, skuId: true } });
   const resolved = new Map(listings.map((l) => [l.externalSku, l.skuId]));
   const rest = codes.filter((c) => !resolved.has(c));
-  if (rest.length > 0) for (const sku of await db.sku.findMany({ where: { code: { in: rest } }, select: { id: true, code: true } })) resolved.set(sku.code, sku.id);
+  if (rest.length > 0) for (const sku of await db.sku.findMany({ where: { code: { in: rest }, businessUnitId }, select: { id: true, code: true } })) resolved.set(sku.code, sku.id);
   return resolved;
 }
 
@@ -187,14 +196,13 @@ export async function createOrderFromApi(actor: Actor, principal: ApiPrincipal, 
     const at = new Date(input.orderedAt).getTime();
     if (at > Date.now() + 5 * 60_000 || at < Date.now() - 30 * 86_400_000) throw new DomainError("orderDateInvalid");
   }
-  const channel = await db.salesChannel.findFirst({ where: { code: input.channel, isActive: true }, select: { id: true } });
+  const businessUnitId = principal.businessUnitId;
+  const channel = await db.salesChannel.findFirst({ where: { code: input.channel, businessUnitId, isActive: true }, select: { id: true } });
   if (!channel) throw new DomainError("channelRequired");
-  const warehouse = input.warehouse
-    ? await db.warehouse.findFirst({ where: { code: input.warehouse, isActive: true }, select: { id: true } })
-    : await db.warehouse.findFirst({ where: { isActive: true }, orderBy: { code: "asc" }, select: { id: true } });
+  const warehouse = await unitWarehouse(businessUnitId, input.warehouse);
   if (!warehouse) throw new DomainError("warehouseRequired");
 
-  const skuIds = await resolveOrderSkus(channel.id, [...new Set(input.lines.map((l) => l.sku))]);
+  const skuIds = await resolveOrderSkus(channel.id, businessUnitId, [...new Set(input.lines.map((l) => l.sku))]);
   if (input.lines.some((l) => !skuIds.has(l.sku))) throw new DomainError("skuNotOrderable");
 
   try {
@@ -222,8 +230,13 @@ export async function createOrderFromApi(actor: Actor, principal: ApiPrincipal, 
   }
 }
 
-async function findOrder(channelCode: string, externalOrderId: string) {
-  const order = await getDb().salesOrder.findFirst({ where: { externalOrderId, salesChannel: { code: channelCode } }, select: { id: true } });
+/** The warehouse of the key's unit named by `code`, or (none named) the unit's first active warehouse by code. */
+function unitWarehouse(businessUnitId: string, code: string | undefined) {
+  return getDb().warehouse.findFirst({ where: { businessUnitId, isActive: true, ...(code ? { code } : {}) }, orderBy: { code: "asc" }, select: { id: true } });
+}
+
+async function findOrder(principal: ApiPrincipal, channelCode: string, externalOrderId: string) {
+  const order = await getDb().salesOrder.findFirst({ where: { externalOrderId, salesChannel: { code: channelCode, businessUnitId: principal.businessUnitId } }, select: { id: true } });
   if (!order) throw new DomainError("notFound");
   return order;
 }
@@ -231,7 +244,7 @@ async function findOrder(channelCode: string, externalOrderId: string) {
 export async function getOrderForApi(principal: ApiPrincipal, channelCode: string, externalOrderId: string) {
   // A channel this key may not use looks exactly like an order that does not exist.
   if (!mayUseChannel(principal, channelCode)) throw new DomainError("notFound");
-  const { id } = await findOrder(channelCode, externalOrderId);
+  const { id } = await findOrder(principal, channelCode, externalOrderId);
   const order = await getDb().salesOrder.findUniqueOrThrow({
     where: { id },
     include: {
@@ -251,7 +264,7 @@ export async function getOrderForApi(principal: ApiPrincipal, channelCode: strin
 
 export async function cancelOrderFromApi(actor: Actor, principal: ApiPrincipal, channelCode: string, externalOrderId: string, reason: string): Promise<{ orderNumber: string; status: string }> {
   if (!mayUseChannel(principal, channelCode)) throw new DomainError("notFound");
-  const { id } = await findOrder(channelCode, externalOrderId);
+  const { id } = await findOrder(principal, channelCode, externalOrderId);
   await cancelOrder(actor, id, reason);
   const order = await getDb().salesOrder.findUniqueOrThrow({ where: { id }, select: { orderNumber: true, status: true } });
   return order;
@@ -280,12 +293,11 @@ export async function availableToPromise(options: { principal: ApiPrincipal; cha
   const channelCode = options.channelCode ?? (options.principal.channels.length === 1 ? options.principal.channels[0] : undefined);
   if (restricted && !channelCode) throw new DomainError("channelRequired");
   if (channelCode && !mayUseChannel(options.principal, channelCode)) throw new DomainError("forbidden");
-  const channel = channelCode ? await db.salesChannel.findFirst({ where: { code: channelCode, isActive: true }, select: { id: true, atpSharePercent: true } }) : null;
+  const businessUnitId = options.principal.businessUnitId;
+  const channel = channelCode ? await db.salesChannel.findFirst({ where: { code: channelCode, businessUnitId, isActive: true }, select: { id: true, atpSharePercent: true } }) : null;
   if (channelCode && !channel) throw new DomainError("channelRequired");
-  // The same warehouse an order would be taken from (orders default to the first active warehouse by code).
-  const warehouse = options.warehouseCode
-    ? await db.warehouse.findFirst({ where: { code: options.warehouseCode, isActive: true }, select: { id: true } })
-    : await db.warehouse.findFirst({ where: { isActive: true }, orderBy: { code: "asc" }, select: { id: true } });
+  // The same warehouse an order would be taken from (orders default to the unit's first active warehouse by code).
+  const warehouse = await unitWarehouse(businessUnitId, options.warehouseCode);
   if (!warehouse) throw new DomainError("warehouseRequired");
   const share = channel ? Number(channel.atpSharePercent) : 100;
   const today = todayInDili();
@@ -299,7 +311,7 @@ export async function availableToPromise(options: { principal: ApiPrincipal; cha
         AND EXISTS (SELECT 1 FROM bins bn JOIN zones z ON z.id = bn."zoneId" JOIN warehouses w ON w.id = bn."warehouseId"
                      WHERE bn.id = b."binId" AND bn.status = 'ACTIVE' AND z."isActive" AND z.type IN ('STORAGE', 'PICKING') AND w."isActive")
         AND EXISTS (SELECT 1 FROM batches ba WHERE ba.id = b."batchId" AND ba.status = 'AVAILABLE' AND (ba."expiryDate" IS NULL OR ba."expiryDate" >= ${today}::date + COALESCE(s."minRemainingShelfLifeDays", 0)))
-     WHERE s.status = 'ACTIVE'
+     WHERE s.status = 'ACTIVE' AND s."businessUnitId" = ${businessUnitId}::uuid
        ${options.skuCodes?.length ? Prisma.sql`AND ${channel ? Prisma.sql`cl."externalSku"` : Prisma.sql`s.code`} = ANY(${options.skuCodes}::text[])` : Prisma.empty}
        ${options.cursor ? Prisma.sql`AND s.code > ${options.cursor}` : Prisma.empty}
      GROUP BY s.code${channel ? Prisma.sql`, cl."externalSku"` : Prisma.empty}
@@ -324,7 +336,7 @@ export async function availableToPromise(options: { principal: ApiPrincipal; cha
 // ── shipments: carrier booking and tracking (TMS) ────────────────────────────
 
 async function lockShipment(tx: Prisma.TransactionClient, principal: ApiPrincipal, awb: string) {
-  const found = await tx.shipment.findFirst({ where: { awbNumber: { equals: awb.trim(), mode: "insensitive" } }, select: { id: true, salesOrder: { select: { salesChannel: { select: { code: true } } } } } });
+  const found = await tx.shipment.findFirst({ where: { awbNumber: { equals: awb.trim(), mode: "insensitive" }, warehouse: { businessUnitId: principal.businessUnitId } }, select: { id: true, salesOrder: { select: { salesChannel: { select: { code: true } } } } } });
   // A parcel of a channel this key may not use looks exactly like an unknown one.
   if (!found || !mayUseChannel(principal, found.salesOrder.salesChannel.code)) throw new DomainError("awbUnknown");
   await tx.$queryRaw`SELECT 1 FROM shipments WHERE id = ${found.id}::uuid FOR UPDATE`;
@@ -333,7 +345,7 @@ async function lockShipment(tx: Prisma.TransactionClient, principal: ApiPrincipa
 
 export async function getShipmentForApi(principal: ApiPrincipal, awb: string) {
   const shipment = await getDb().shipment.findFirst({
-    where: { awbNumber: { equals: awb.trim(), mode: "insensitive" } },
+    where: { awbNumber: { equals: awb.trim(), mode: "insensitive" }, warehouse: { businessUnitId: principal.businessUnitId } },
     include: { courier: { select: { code: true } }, salesOrder: { select: { orderNumber: true, externalOrderId: true, salesChannel: { select: { code: true } } } }, trackingEvents: { orderBy: [{ occurredAt: "asc" }, { id: "asc" }] } },
   });
   // A parcel of a channel this key may not use looks exactly like an unknown one.
@@ -428,9 +440,9 @@ export async function recordTracking(actor: Actor, principal: ApiPrincipal, awb:
 
 // ── journals and requisitions (accounting / ERP acknowledgements) ────────────
 
-export async function acknowledgeJournal(actor: Actor, entryNumber: string, input: { status: "POSTED" | "FAILED"; externalJournalId?: string | null; failureReason?: string | null }): Promise<{ entryNumber: string; status: string }> {
+export async function acknowledgeJournal(actor: Actor, principal: ApiPrincipal, entryNumber: string, input: { status: "POSTED" | "FAILED"; externalJournalId?: string | null; failureReason?: string | null }): Promise<{ entryNumber: string; status: string }> {
   return getDb().$transaction(async (tx) => {
-    const found = await tx.journalEntry.findUnique({ where: { entryNumber }, select: { id: true } });
+    const found = await tx.journalEntry.findFirst({ where: { entryNumber, warehouse: { businessUnitId: principal.businessUnitId } }, select: { id: true } });
     if (!found) throw new DomainError("notFound");
     await tx.$queryRaw`SELECT 1 FROM journal_entries WHERE id = ${found.id}::uuid FOR UPDATE`;
     const entry = await tx.journalEntry.findUniqueOrThrow({ where: { id: found.id } });
@@ -452,9 +464,9 @@ export async function acknowledgeJournal(actor: Actor, entryNumber: string, inpu
   });
 }
 
-export async function acknowledgeRequisition(actor: Actor, prNumber: string, externalRef: string): Promise<{ prNumber: string; status: string }> {
+export async function acknowledgeRequisition(actor: Actor, principal: ApiPrincipal, prNumber: string, externalRef: string): Promise<{ prNumber: string; status: string }> {
   return getDb().$transaction(async (tx) => {
-    const found = await tx.purchaseRequisition.findUnique({ where: { prNumber }, select: { id: true } });
+    const found = await tx.purchaseRequisition.findFirst({ where: { prNumber, warehouse: { businessUnitId: principal.businessUnitId } }, select: { id: true } });
     if (!found) throw new DomainError("notFound");
     await tx.$queryRaw`SELECT 1 FROM purchase_requisitions WHERE id = ${found.id}::uuid FOR UPDATE`;
     const pr = await tx.purchaseRequisition.findUniqueOrThrow({ where: { id: found.id } });

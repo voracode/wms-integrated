@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDateTime } from "@/lib/datetime";
 import { getDb } from "@/lib/db";
+import { unitWhere } from "@/lib/unit-context";
 import { ALL_EVENTS } from "@/lib/integration/catalog";
 import { requirePermission } from "@/lib/rbac/guards";
 
@@ -27,12 +28,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function WebhooksPage({ searchParams }: Props) {
   await requirePermission("integrations.manage");
-  const [raw, t, tSystem, locale] = await Promise.all([searchParams, getTranslations("hubAdmin"), getTranslations("system"), getLocale()]);
+  const [raw, t, tSystem, tu, locale] = await Promise.all([searchParams, getTranslations("hubAdmin"), getTranslations("system"), getTranslations("units"), getLocale()]);
 
-  // Explicit select: the signing secret and the stored headers are never read here.
+  // Explicit select: the signing secret and the stored headers are never read here. Endpoints of the units in scope only.
   const endpoints = await getDb().webhookEndpoint.findMany({
+    where: await unitWhere(),
     select: {
-      id: true, name: true, system: true, url: true, subscribedEvents: true, isActive: true, consecutiveFailures: true,
+      id: true, name: true, system: true, businessUnit: { select: { code: true } }, url: true, subscribedEvents: true, isActive: true, consecutiveFailures: true,
       lastSuccessAt: true, lastFailureAt: true, disabledAt: true, disabledReason: true,
     },
     orderBy: [{ createdAt: "desc" }],
@@ -76,6 +78,7 @@ export default async function WebhooksPage({ searchParams }: Props) {
             <TableHeader>
               <TableRow>
                 <TableHead>{t("webhooks.columns.name")}</TableHead>
+                <TableHead>{tu("unit")}</TableHead>
                 <TableHead>{t("webhooks.columns.system")}</TableHead>
                 <TableHead>{t("webhooks.columns.host")}</TableHead>
                 <TableHead>{t("webhooks.columns.events")}</TableHead>
@@ -96,6 +99,7 @@ export default async function WebhooksPage({ searchParams }: Props) {
                         {endpoint.name}
                       </Link>
                     </TableCell>
+                    <TableCell className="font-mono text-xs">{endpoint.businessUnit.code}</TableCell>
                     <TableCell>{tSystem(endpoint.system)}</TableCell>
                     <TableCell className="font-mono text-xs">{hostOf(endpoint.url)}</TableCell>
                     <TableCell className="align-top">

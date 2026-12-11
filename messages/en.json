@@ -131,7 +131,8 @@
     "channels": "Sales channels",
     "users": "Users & roles",
     "auditTrail": "Audit trail",
-    "settings": "Settings"
+    "settings": "Settings",
+    "businessUnits": "Business units"
   },
   "auth": {
     "signInTitle": "Sign in to WMS",
@@ -602,7 +603,12 @@
     "userAllUnitsRole": "Only a super administrator or a finance auditor may see every business unit.",
     "userNeedsUnit": "Give the user at least one business unit.",
     "userUnitUnknown": "One of the chosen business units does not exist.",
-    "userWarehouseOutsideUnits": "Every warehouse (and the default warehouse) must belong to one of the user's business units."
+    "userWarehouseOutsideUnits": "Every warehouse (and the default warehouse) must belong to one of the user's business units.",
+    "businessUnitCodeInvalid": "The unit code must be 2–10 capital letters or digits.",
+    "businessUnitDuplicate": "A business unit with this code already exists.",
+    "businessUnitAccentInvalid": "The accent colour must look like #RRGGBB.",
+    "businessUnitCurrencyInvalid": "The currency must be a three-letter code such as USD.",
+    "businessUnitDefaultInactive": "The default business unit cannot be switched off."
   },
   "search": {
     "label": "Global search",
@@ -1059,7 +1065,8 @@
       "noPickFace": "No fixed pick face",
       "stocked": "Stocked here",
       "stockedHint": "Untick if this warehouse never holds the item."
-    }
+    },
+    "brands": "Brands"
   },
   "inbound": {
     "po": {
@@ -3140,5 +3147,47 @@
     "unitAccess": "Business units",
     "unitAccessHint": "The user only sees the warehouses, SKUs, suppliers and channels of these units. Warehouses of other units are ignored.",
     "noUnits": "No business unit"
+  },
+  "brands": {
+    "title": "Brands",
+    "description": "The brands each business unit sells. A SKU's brand is linked here when its brand name is saved.",
+    "empty": "No brands yet in the units you are looking at.",
+    "skus": "SKUs",
+    "new": "New brand",
+    "newDescription": "The brand belongs to one business unit; its code is made from the name.",
+    "create": "Create brand",
+    "nameHint": "As printed on the product, e.g. Mr. Loriku.",
+    "logo": "Logo",
+    "logoHint": "A file in the app (/brand/ml.png) or an https:// address. Optional."
+  },
+  "adminUnits": {
+    "title": "Business units",
+    "description": "The companies of the group. Each owns its warehouses, SKUs, suppliers, channels and integrations.",
+    "new": "New business unit",
+    "newDescription": "A new company of the group. Give users access to it from Users & roles.",
+    "create": "Create unit",
+    "sections": {
+      "identity": "Company",
+      "identityLook": "Logo and colour"
+    },
+    "lookDescription": "Shown in the unit switcher and the top bar once the unit is selected.",
+    "codeHint": "2–10 capital letters or digits, e.g. BRD. Used in document numbers; it cannot be changed later.",
+    "legalName": "Legal name",
+    "legalNameHint": "The registered company name printed on documents.",
+    "currency": "Currency",
+    "activeHint": "A switched-off unit disappears from the switcher, and its API keys stop working.",
+    "defaultAlwaysActive": "This is the default unit (records created without a unit land here), so it is always active.",
+    "logo": "Logo",
+    "logoHint": "A file in the app (/brand/vrk.png) or an https:// address.",
+    "accent": "Accent colour",
+    "accentHint": "#RRGGBB, e.g. #E3262B.",
+    "default": "Default",
+    "counts": {
+      "warehouses": "Warehouses",
+      "skus": "SKUs",
+      "suppliers": "Suppliers",
+      "channels": "Channels",
+      "brands": "Brands"
+    }
   }
 }

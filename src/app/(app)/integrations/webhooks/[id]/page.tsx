@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDateTime } from "@/lib/datetime";
 import { getDb } from "@/lib/db";
+import { requireVisibleUnit } from "@/lib/unit-context";
 import { headerNames } from "@/lib/integration/headers";
 import { requirePermission } from "@/lib/rbac/guards";
 import { isUuid } from "@/lib/validation";
@@ -33,11 +34,12 @@ async function load(idParam: string) {
   const row = await getDb().webhookEndpoint.findUnique({
     where: { id: idParam },
     select: {
-      id: true, name: true, system: true, url: true, subscribedEvents: true, isActive: true, timeoutMs: true, maxAttempts: true,
+      id: true, name: true, system: true, businessUnitId: true, businessUnit: { select: { code: true, name: true } }, url: true, subscribedEvents: true, isActive: true, timeoutMs: true, maxAttempts: true,
       headers: true, consecutiveFailures: true, lastSuccessAt: true, lastFailureAt: true, disabledAt: true, disabledReason: true, createdAt: true,
     },
   });
   if (!row) notFound();
+  await requireVisibleUnit(row.businessUnitId);
   const { headers, ...endpoint } = row;
   return { ...endpoint, headerNames: headerNames(headers) };
 }
@@ -50,12 +52,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function EndpointPage({ params, searchParams }: Props) {
   await requirePermission("integrations.manage");
-  const [{ id }, raw, t, tSystem, locale] = await Promise.all([params, searchParams, getTranslations("hubAdmin"), getTranslations("system"), getLocale()]);
+  const [{ id }, raw, t, tSystem, tu, locale] = await Promise.all([params, searchParams, getTranslations("hubAdmin"), getTranslations("system"), getTranslations("units"), getLocale()]);
   const endpoint = await load(id);
   const state = endpointState(endpoint);
   const on = state === "active";
 
   const facts: [string, string][] = [
+    [tu("unit"), `${endpoint.businessUnit.code} — ${endpoint.businessUnit.name}`],
     [t("webhooks.columns.system"), tSystem(endpoint.system)],
     [t("webhooks.columns.failures"), String(endpoint.consecutiveFailures)],
     [t("webhooks.columns.lastSuccess"), endpoint.lastSuccessAt ? formatDateTime(endpoint.lastSuccessAt, locale) : "—"],
@@ -145,6 +148,7 @@ export default async function EndpointPage({ params, searchParams }: Props) {
       <ActionForm action={updateEndpointAction} hidden={{ id: endpoint.id }} cancelHref={BASE}>
         <EndpointFields
           editing
+          unit={endpoint.businessUnit}
           storedHeaderNames={endpoint.headerNames}
           defaults={{
             name: endpoint.name,

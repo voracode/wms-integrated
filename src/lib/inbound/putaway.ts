@@ -194,7 +194,7 @@ export async function completePutawayTask(actor: Actor, input: CompletePutawayIn
     if (task.assignedToId && task.assignedToId !== actor.id && actor.role === "OPERATOR") throw new DomainError("taskAssignedToOther");
     if (!task.fromBinId) throw new DomainError("invalidState");
 
-    const scanned = await resolveSkuCode(tx, input.itemCode ?? "");
+    const scanned = await resolveSkuCode(tx, task.warehouseId, input.itemCode ?? "");
     if (!scanned || scanned.sku.id !== task.skuId) throw new DomainError("itemMismatch");
 
     const bin = await resolveBin(tx, task.warehouseId, input.binCode);

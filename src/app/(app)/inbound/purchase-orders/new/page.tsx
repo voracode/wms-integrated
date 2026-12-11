@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDb } from "@/lib/db";
 import { requirePermission } from "@/lib/rbac/guards";
-import { unitWhere } from "@/lib/unit-context";
 import { getWarehouseScope } from "@/lib/warehouse-context";
 
 import { createPurchaseOrderAction } from "../actions";
@@ -35,7 +34,8 @@ export default async function NewPurchaseOrderPage() {
     );
   }
 
-  const suppliers = await getDb().supplier.findMany({ where: { isActive: true, ...(await unitWhere()) }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true } });
+  // Only the suppliers of the warehouse's unit (in group mode the switcher alone would offer every unit's).
+  const suppliers = await getDb().supplier.findMany({ where: { isActive: true, businessUnitId: scope.current.businessUnitId }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true } });
 
   return (
     <div className="mx-auto max-w-4xl">

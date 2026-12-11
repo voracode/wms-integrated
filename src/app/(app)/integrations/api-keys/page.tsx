@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate, formatDateTime } from "@/lib/datetime";
 import { getDb } from "@/lib/db";
+import { unitWhere } from "@/lib/unit-context";
 import { requirePermission } from "@/lib/rbac/guards";
 
 import { apiKeyState, StateBadge } from "./_components/state-badge";
@@ -25,12 +26,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function ApiKeysPage({ searchParams }: Props) {
   await requirePermission("integrations.manage");
-  const [raw, t, tSystem, locale] = await Promise.all([searchParams, getTranslations("hubAdmin"), getTranslations("system"), getLocale()]);
+  const [raw, t, tSystem, tu, locale] = await Promise.all([searchParams, getTranslations("hubAdmin"), getTranslations("system"), getTranslations("units"), getLocale()]);
 
-  // Explicit select: the key hash never leaves the database layer.
+  // Explicit select: the key hash never leaves the database layer. Keys of the units in scope only.
   const keys = await getDb().apiKey.findMany({
+    where: await unitWhere(),
     select: {
-      id: true, name: true, system: true, keyPrefix: true, scopes: true, isActive: true, rateLimitPerMinute: true,
+      id: true, name: true, system: true, businessUnit: { select: { code: true } }, keyPrefix: true, scopes: true, isActive: true, rateLimitPerMinute: true,
       expiresAt: true, revokedAt: true, lastUsedAt: true, lastUsedIp: true,
     },
     orderBy: [{ createdAt: "desc" }],
@@ -75,6 +77,7 @@ export default async function ApiKeysPage({ searchParams }: Props) {
             <TableHeader>
               <TableRow>
                 <TableHead>{t("keys.columns.name")}</TableHead>
+                <TableHead>{tu("unit")}</TableHead>
                 <TableHead>{t("keys.columns.system")}</TableHead>
                 <TableHead>{t("keys.columns.prefix")}</TableHead>
                 <TableHead>{t("keys.columns.scopes")}</TableHead>
@@ -92,6 +95,7 @@ export default async function ApiKeysPage({ searchParams }: Props) {
                       {key.name}
                     </Link>
                   </TableCell>
+                  <TableCell className="font-mono text-xs">{key.businessUnit.code}</TableCell>
                   <TableCell>{tSystem(key.system)}</TableCell>
                   <TableCell className="font-mono text-xs">{key.keyPrefix}</TableCell>
                   <TableCell className="align-top">

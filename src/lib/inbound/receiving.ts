@@ -118,7 +118,7 @@ export async function scanReceive(actor: Actor, input: ScanInput): Promise<ScanO
     if (grn.status !== "RECEIVING") throw new DomainError("grnNotDraft");
     if (!grn.purchaseOrderId) throw new DomainError("invalidState");
 
-    const resolved = await resolveSkuCode(tx, input.code);
+    const resolved = await resolveSkuCode(tx, grn.warehouseId, input.code);
     if (!resolved) return { status: "unknown_code" };
     const { sku } = resolved;
     const ref: SkuRef = { id: sku.id, code: sku.code, name: sku.name };

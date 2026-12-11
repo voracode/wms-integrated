@@ -1,4 +1,4 @@
-import { Barcode, Plus, Tags } from "lucide-react";
+import { BadgeCheck, Barcode, Plus, Tags } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
@@ -23,7 +23,8 @@ import { SKU_STATUSES, TEMPERATURES, TRACKING } from "@/lib/master-data/schemas"
 import { requirePermission } from "@/lib/rbac/guards";
 import { can } from "@/lib/rbac/permissions";
 import { isUuid } from "@/lib/validation";
-import { categoryUnitWhere, unitWhere } from "@/lib/unit-context";
+import { UnitTag } from "@/components/data/unit-tag";
+import { categoryUnitWhere, getUnitScope, unitWhere } from "@/lib/unit-context";
 import { getWarehouseScope } from "@/lib/warehouse-context";
 
 import { activateSkusAction, deactivateSkusAction } from "./actions";
@@ -54,7 +55,8 @@ export default async function SkusPage({ searchParams }: { searchParams: Promise
     getLocale(),
     getWarehouseScope(),
   ]);
-  const [units, categoryWhere] = await Promise.all([unitWhere(), categoryUnitWhere()]);
+  const [units, categoryWhere, unitScope] = await Promise.all([unitWhere(), categoryUnitWhere(), getUnitScope()]);
+  const groupMode = !unitScope.current;
   const canManage = can(session.user.role, "masterdata.manage");
 
   const parsed = parseListParams(raw, CONFIG);
@@ -83,7 +85,7 @@ export default async function SkusPage({ searchParams }: { searchParams: Promise
     where,
     orderBy: [params.sort === "category" ? { category: { code: params.dir } } : { [params.sort]: params.dir }, { code: "asc" }],
     ...pageWindow(params),
-    include: { category: { select: { code: true } }, barcodes: { where: { isPrimary: true }, select: { barcode: true }, take: 1 } },
+    include: { businessUnit: { select: { code: true } }, category: { select: { code: true } }, barcodes: { where: { isPrimary: true }, select: { barcode: true }, take: 1 } },
   });
 
   const stock = await db.stockBalance.groupBy({
@@ -111,6 +113,12 @@ export default async function SkusPage({ searchParams }: { searchParams: Promise
                 <Link href={`${BASE}/categories`}>
                   <Tags aria-hidden />
                   {t("categories")}
+                </Link>
+              </Button>
+              <Button asChild variant="secondary">
+                <Link href={`${BASE}/brands`}>
+                  <BadgeCheck aria-hidden />
+                  {t("brands")}
                 </Link>
               </Button>
               <Button asChild variant="secondary">
@@ -179,6 +187,7 @@ export default async function SkusPage({ searchParams }: { searchParams: Promise
                       <Link href={`${BASE}/${sku.id}`} className="font-mono font-medium text-primary hover:underline">
                         {sku.code}
                       </Link>
+                      <UnitTag code={sku.businessUnit.code} show={groupMode} />
                       {sku.barcodes[0] && <p className="font-mono text-[11px] text-muted-foreground">{sku.barcodes[0].barcode}</p>}
                     </TableCell>
                     <TableCell className="max-w-72">

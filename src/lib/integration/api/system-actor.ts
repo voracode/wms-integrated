@@ -10,9 +10,9 @@ import type { ApiPrincipal } from "./auth";
 /**
  * Domain services record WHO acted (a user row). REST calls have no person, so they act as one fixed, switched-off
  * "integration" user: it cannot sign in (inactive, password nobody knows), and every audit row it writes also carries the
- * API key id and request id of the real caller. Its role is the warehouse-manager role with access to every warehouse;
- * what a caller may actually do is decided by the SCOPES of its key (checked before any service is called), and the
- * services re-check the role as usual.
+ * API key id and request id of the real caller. Its role is the warehouse-manager role, limited to the warehouses of
+ * the key's business unit; what a caller may actually do is decided by the SCOPES of its key (checked before any service
+ * is called), and the services re-check the role as usual.
  */
 export const INTEGRATION_USER_EMAIL = "integration@wms.local";
 
@@ -44,13 +44,23 @@ async function integrationUserId(): Promise<string> {
   }
 }
 
+/**
+ * The integration user acting for one key. It reaches the warehouses of the key's business unit and nothing else, so the
+ * domain services' own warehouse checks refuse a document of another unit even if a lookup were to let one through.
+ */
 export async function apiActor(principal: ApiPrincipal, requestId: string, ip: string | null): Promise<Actor> {
+  const [id, warehouses] = await Promise.all([
+    integrationUserId(),
+    getDb().warehouse.findMany({ where: { businessUnitId: principal.businessUnitId, isActive: true }, select: { id: true } }),
+  ]);
   return {
-    id: await integrationUserId(),
+    id,
     email: INTEGRATION_USER_EMAIL,
     role: "WAREHOUSE_MANAGER",
-    allWarehouses: true,
-    warehouseIds: [],
+    allWarehouses: false,
+    warehouseIds: warehouses.map((w) => w.id),
+    allBusinessUnits: false,
+    businessUnitIds: [principal.businessUnitId],
     ipAddress: ip,
     userAgent: `api-key:${principal.name}`.slice(0, 400),
     source: "API",

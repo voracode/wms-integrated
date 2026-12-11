@@ -4,7 +4,7 @@ import { Prisma, type IntegrationSystem } from "@/generated/prisma/client";
 
 import { decryptSecret, encryptSecret, generateApiKey, generateWebhookSecret } from "../crypto";
 import { getDb } from "../db";
-import { auditAs, DomainError, requireCan, requireWarehouse, type Actor } from "../domain";
+import { auditAs, DomainError, requireBusinessUnit, requireCan, requireWarehouse, type Actor } from "../domain";
 import { getEnv } from "../env";
 
 import { ALL_EVENTS, isApiScope, isEventType } from "./catalog";
@@ -17,10 +17,22 @@ import { validateWebhookUrl } from "./ssrf";
  * queue. Keys and endpoints need `integrations.manage` (super administrators); looking at deliveries and replaying
  * failed ones needs `integrations.monitor` (managers too). Secrets are returned ONCE, at creation or rotation, and
  * never stored in the clear (API keys only as a hash; signing secrets and extra headers encrypted).
+ *
+ * Every key and endpoint belongs to ONE business unit, chosen at creation and never changed: a key reads and writes only
+ * that unit's data, an endpoint receives only that unit's events (each unit is its own company with its own systems).
  */
 
 const SYSTEMS: readonly IntegrationSystem[] = ["ERP", "ACCOUNTING", "MARKETPLACE", "TMS"];
 const MAX_NAME = 120;
+
+/** The unit a new key or endpoint is created for: one the administrator may use, and switched on. */
+async function unitFor(tx: Prisma.TransactionClient, actor: Actor, businessUnitId: string | undefined): Promise<string> {
+  if (!businessUnitId) throw new DomainError("businessUnitRequired");
+  requireBusinessUnit(actor, businessUnitId);
+  const unit = await tx.businessUnit.findFirst({ where: { id: businessUnitId, isActive: true }, select: { id: true } });
+  if (!unit) throw new DomainError("businessUnitRequired");
+  return unit.id;
+}
 
 const cleanName = (value: string): string => {
   const name = value.trim();
@@ -47,8 +59,17 @@ export interface ApiKeyInput {
   scopes: string[];
   rateLimitPerMinute: number;
   expiresAt: Date | null;
-  /** Sales channel codes the key is limited to; empty or omitted = every channel. */
+  /** Sales channel codes the key is limited to; empty or omitted = every channel (of the key's unit). */
   allowedChannels?: string[];
+  /** Required on create; a key never changes unit. */
+  businessUnitId?: string;
+}
+
+/** Every channel a key is limited to must be a channel of the key's unit. */
+async function checkChannelsOfUnit(tx: Prisma.TransactionClient, businessUnitId: string, channels: string[]): Promise<void> {
+  if (channels.length === 0) return;
+  const found = await tx.salesChannel.count({ where: { businessUnitId, code: { in: channels } } });
+  if (found !== channels.length) throw new DomainError("integrationChannelsInvalid");
 }
 
 function checkKeyLimits(input: Pick<ApiKeyInput, "rateLimitPerMinute" | "expiresAt">, expiryChanged = true): void {
@@ -73,12 +94,14 @@ export async function createApiKey(actor: Actor, input: ApiKeyInput): Promise<{ 
   const allowedChannels = cleanChannels(input.allowedChannels);
 
   return getDb().$transaction(async (tx) => {
+    const businessUnitId = await unitFor(tx, actor, input.businessUnitId);
+    await checkChannelsOfUnit(tx, businessUnitId, allowedChannels);
     const generated = generateApiKey();
     const row = await tx.apiKey.create({
-      data: { name, system, scopes, allowedChannels, keyPrefix: generated.keyPrefix, keyHash: generated.keyHash, rateLimitPerMinute: input.rateLimitPerMinute, expiresAt: input.expiresAt, createdById: actor.id },
+      data: { name, system, businessUnitId, scopes, allowedChannels, keyPrefix: generated.keyPrefix, keyHash: generated.keyHash, rateLimitPerMinute: input.rateLimitPerMinute, expiresAt: input.expiresAt, createdById: actor.id },
       select: { id: true },
     });
-    await auditAs(tx, actor, { action: "apikey.create", entityType: "ApiKey", entityId: row.id, after: { name, system, scopes, keyPrefix: generated.keyPrefix, rateLimitPerMinute: input.rateLimitPerMinute } });
+    await auditAs(tx, actor, { action: "apikey.create", entityType: "ApiKey", entityId: row.id, after: { name, system, businessUnitId, scopes, keyPrefix: generated.keyPrefix, rateLimitPerMinute: input.rateLimitPerMinute } });
     return { id: row.id, key: generated.key, keyPrefix: generated.keyPrefix };
   });
 }
@@ -91,8 +114,10 @@ export async function updateApiKey(actor: Actor, id: string, input: Omit<ApiKeyI
   await getDb().$transaction(async (tx) => {
     const before = await tx.apiKey.findUnique({ where: { id } });
     if (!before) throw new DomainError("notFound");
+    requireBusinessUnit(actor, before.businessUnitId);
     if (before.revokedAt) throw new DomainError("integrationKeyRevoked");
     checkKeyLimits(input, input.expiresAt?.getTime() !== before.expiresAt?.getTime());
+    if (channels) await checkChannelsOfUnit(tx, before.businessUnitId, channels);
     await tx.apiKey.update({ where: { id }, data: { name, scopes, ...(channels ? { allowedChannels: channels } : {}), rateLimitPerMinute: input.rateLimitPerMinute, expiresAt: input.expiresAt, isActive: input.isActive } });
     await auditAs(tx, actor, {
       action: "apikey.update", entityType: "ApiKey", entityId: id,
@@ -139,6 +164,8 @@ export interface EndpointInput {
   maxAttempts: number;
   /** Extra headers to send; `undefined` keeps what is stored on update. */
   headers?: Record<string, string>;
+  /** Required on create; an endpoint never changes unit. */
+  businessUnitId?: string;
 }
 
 function cleanEndpoint(input: EndpointInput) {
@@ -162,16 +189,18 @@ export async function createEndpoint(actor: Actor, input: EndpointInput): Promis
   requireCan(actor, "integrations.manage");
   const clean = cleanEndpoint(input);
   return getDb().$transaction(async (tx) => {
+    const businessUnitId = await unitFor(tx, actor, input.businessUnitId);
     const secret = generateWebhookSecret();
     const row = await tx.webhookEndpoint.create({
       data: {
+        businessUnitId,
         name: clean.name, system: clean.system, url: clean.url, subscribedEvents: clean.events, timeoutMs: clean.timeoutMs, maxAttempts: clean.maxAttempts,
         signingSecretEnc: encryptSecret(secret), headers: encodeHeaders(input.headers ?? {}) ?? undefined,
         isActive: false, disabledAt: new Date(), disabledReason: "Created inactive: switch it on when the receiver is ready", createdById: actor.id,
       },
       select: { id: true },
     });
-    await auditAs(tx, actor, { action: "webhook.create", entityType: "WebhookEndpoint", entityId: row.id, after: { name: clean.name, system: clean.system, url: clean.url, events: clean.events } });
+    await auditAs(tx, actor, { action: "webhook.create", entityType: "WebhookEndpoint", entityId: row.id, after: { name: clean.name, system: clean.system, businessUnitId, url: clean.url, events: clean.events } });
     return { id: row.id, secret };
   });
 }
@@ -182,6 +211,7 @@ export async function updateEndpoint(actor: Actor, id: string, input: EndpointIn
   await getDb().$transaction(async (tx) => {
     const before = await tx.webhookEndpoint.findUnique({ where: { id } });
     if (!before) throw new DomainError("notFound");
+    requireBusinessUnit(actor, before.businessUnitId);
     await tx.webhookEndpoint.update({
       where: { id },
       data: {

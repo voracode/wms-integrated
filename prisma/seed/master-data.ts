@@ -370,6 +370,58 @@ async function seedLayout(
   return { zones, bins };
 }
 
+/**
+ * Branditall's own logical warehouse in the Vorakai building, its Mr. Loriku brand and the ML-TOKO channel through
+ * which the Mr. Loriku shop orders its replenishment (the shop's online orders ship from the shop, not from here).
+ * Kept apart from the Vorakai seed above: nothing of Vorakai's refers to it, and it holds no demo stock.
+ */
+async function seedBranditall(db: Db, units: Record<BusinessUnitCode, BusinessUnit>): Promise<void> {
+  const businessUnitId = units.BRD.id;
+  const warehouse = await db.warehouse.upsert({
+    where: { code: "BRD-DIL" },
+    create: {
+      code: "BRD-DIL",
+      name: "Branditall Warehouse (Vorakai building)",
+      businessUnitId,
+      addressLine1: "Industrial Zone, Comoro",
+      city: "Dili",
+      municipality: "Dili",
+      contactEmail: "branditall@wms.local",
+    },
+    update: {},
+  });
+  const zones = new Map<string, string>();
+  for (const spec of BAUCAU_ZONES) {
+    const zone = await db.zone.upsert({
+      where: { warehouseId_code: { warehouseId: warehouse.id, code: spec.code } },
+      create: { warehouseId: warehouse.id, code: spec.code, name: spec.name, type: spec.type, temperatureClass: spec.temperature ?? "AMBIENT" },
+      update: {},
+    });
+    zones.set(spec.code, zone.id);
+  }
+  for (const spec of buildBaucauBins()) {
+    const zoneId = zones.get(spec.zone);
+    if (!zoneId) throw new Error(`Unknown zone ${spec.zone} for bin ${spec.code}`);
+    await db.bin.upsert({
+      where: { warehouseId_code: { warehouseId: warehouse.id, code: spec.code } },
+      create: {
+        warehouseId: warehouse.id, zoneId, code: spec.code, barcode: `BIN-BRD-${spec.code}`, aisle: spec.aisle, rack: spec.rack, level: spec.level, position: "1",
+        pickSequence: spec.sequence, sizeClass: spec.size, isPickFace: spec.pickFace ?? false, maxWeightKg: spec.size === "PALLET" ? 1000 : spec.size === "LARGE" ? 150 : 60,
+      },
+      update: {},
+    });
+  }
+
+  const ml = await upsertBrand(db, businessUnitId, "Mr. Loriku");
+  if (!ml.logoUrl) await db.brand.update({ where: { id: ml.id }, data: { logoUrl: "/brand/ml.png" } });
+
+  await db.salesChannel.upsert({
+    where: { code: "ML-TOKO" },
+    create: { code: "ML-TOKO", name: "Mr. Loriku shop replenishment", type: "MANUAL", businessUnitId, atpSharePercent: D(100), slaHours: 48 },
+    update: {},
+  });
+}
+
 async function seedPutawayRules(db: Db, refs: Pick<MasterRefs, "warehouses" | "zones">): Promise<void> {
   const dili = refs.warehouses.DIL;
   const zone = (code: string) => {
@@ -399,12 +451,13 @@ async function seedPutawayRules(db: Db, refs: Pick<MasterRefs, "warehouses" | "z
   }
 }
 
-async function seedSuppliers(db: Db): Promise<Map<string, Supplier>> {
+async function seedSuppliers(db: Db, businessUnitId: string): Promise<Map<string, Supplier>> {
   const suppliers = new Map<string, Supplier>();
   for (const s of SUPPLIER_SPECS) {
     const supplier = await db.supplier.upsert({
-      where: { code: s.code },
+      where: { businessUnitId_code: { businessUnitId, code: s.code } },
       create: {
+        businessUnitId,
         code: s.code,
         name: s.name,
         contactName: s.contact,
@@ -477,7 +530,7 @@ async function seedCatalogue(
     // Re-running the seed must never rewrite a SKU that has been edited (tracking, costing, prices, ABC class…):
     // the catalogue is only created, never overwritten.
     const sku = await db.sku.upsert({
-      where: { code: spec.code },
+      where: { businessUnitId_code: { businessUnitId, code: spec.code } },
       create: { code: spec.code, ...data },
       update: {},
     });
@@ -486,14 +539,14 @@ async function seedCatalogue(
     // Barcodes: a unit EAN-13 and, where sold in cases, a case EAN-13.
     const unitBarcode = ean13(`200${String(index + 1).padStart(9, "0")}`);
     await db.skuBarcode.upsert({
-      where: { barcode: unitBarcode },
+      where: { businessUnitId_barcode: { businessUnitId, barcode: unitBarcode } },
       create: { skuId: sku.id, barcode: unitBarcode, type: "EAN13", packQty: 1, isPrimary: true },
       update: {},
     });
     if (spec.caseQty) {
       const caseBarcode = ean13(`201${String(index + 1).padStart(9, "0")}`);
       await db.skuBarcode.upsert({
-        where: { barcode: caseBarcode },
+        where: { businessUnitId_barcode: { businessUnitId, barcode: caseBarcode } },
         create: { skuId: sku.id, barcode: caseBarcode, type: "EAN13", packQty: spec.caseQty },
         update: {},
       });
@@ -707,9 +760,10 @@ export async function seedMasterData(db: Db, options: { password: string; adminO
   const warehouses = await seedWarehouses(db);
   const { zones, bins } = await seedLayout(db, warehouses);
   await seedPutawayRules(db, { warehouses, zones });
-  const suppliers = await seedSuppliers(db);
+  const suppliers = await seedSuppliers(db, units.VRK.id);
   const { skus, defaultBatches } = await seedCatalogue(db, { units, warehouses, bins, suppliers });
   const { channels, couriers } = await seedChannelsAndCouriers(db, skus);
+  await seedBranditall(db, units);
   await seedSettings(db);
   const users = await seedUsers(db, warehouses, options.password, { adminOnly: options.adminOnly ?? false });
 

@@ -253,7 +253,7 @@ export async function confirmPick(actor: Actor, input: ConfirmPickInput): Promis
     // The two scans: the right shelf and the right goods (a case barcode is fine, it resolves to the same SKU).
     const bin = await resolveBin(tx, task.warehouseId, input.binCode);
     if (!bin || bin.id !== task.binId) throw new DomainError("pickWrongBin", { bin: task.bin.code });
-    const scanned = await resolveSkuCode(tx, input.itemCode);
+    const scanned = await resolveSkuCode(tx, task.warehouseId, input.itemCode);
     if (!scanned || scanned.sku.id !== task.skuId) throw new DomainError("pickWrongItem", { sku: task.sku.code });
 
     const toPick = task.qtyToPick.sub(task.qtyPicked);

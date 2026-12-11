@@ -19,7 +19,7 @@ export type NavIconName =
   | "transfers" | "counts" | "replenishment" | "valuation" | "orders" | "picking" | "packing"
   | "shipping" | "manifests" | "returns" | "analytics" | "labor" | "abc" | "integrations"
   | "keys" | "webhooks" | "deliveries" | "deadLetter" | "warehouses" | "bins" | "skus"
-  | "suppliers" | "couriers" | "channels" | "users" | "audit" | "settings";
+  | "suppliers" | "couriers" | "channels" | "users" | "businessUnits" | "audit" | "settings";
 
 export interface NavItem {
   href: string;
@@ -76,6 +76,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/master-data/channels", label: "channels", icon: "channels", group: "masterData", permission: "masterdata.view", phase: 6 },
 
   { href: "/admin/users", label: "users", icon: "users", group: "administration", permission: "users.manage", phase: 7 },
+  { href: "/admin/business-units", label: "businessUnits", icon: "businessUnits", group: "administration", permission: "settings.manage", phase: 8 },
   { href: "/admin/audit", label: "auditTrail", icon: "audit", group: "administration", permission: "audit.view", phase: 7 },
   { href: "/admin/settings", label: "settings", icon: "settings", group: "administration", permission: "settings.manage", phase: 7 },
 ];

@@ -52,11 +52,12 @@ export default auth((request) => {
 });
 
 export const config = {
-  // Everything except Auth.js endpoints, the (Phase 6/7) public API surface, Next's own assets and the
-  // three icon files the login page needs before anyone is signed in. Prefixes end at a path boundary
+  // Everything except Auth.js endpoints, the (Phase 6/7) public API surface, Next's own assets, the
+  // three icon files the login page needs before anyone is signed in, and the business-unit logos in
+  // public/brand (company logos, nothing private; Next's image optimizer fetches them without cookies). Prefixes end at a path boundary
   // (so "/api/authz" is NOT exempt), and there is deliberately no "any file extension" rule: a dynamic
   // route such as /master-data/skus/x.png must still be protected.
   matcher: [
-    "/((?!api/auth(?:/|$)|api/health(?:/|$)|api/v1(?:/|$)|_next/static/|_next/image(?:/|$)|favicon\\.ico$|icon\\.png$|apple-icon\\.png$).*)",
+    "/((?!api/auth(?:/|$)|api/health(?:/|$)|api/v1(?:/|$)|_next/static/|_next/image(?:/|$)|brand/|favicon\\.ico$|icon\\.png$|apple-icon\\.png$).*)",
   ],
 };

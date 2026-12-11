@@ -93,7 +93,7 @@ beforeAll(async () => {
   bcu = await db.warehouse.findUniqueOrThrow({ where: { code: "BCU" }, select: { id: true, code: true } });
   // One SKU per scenario, so stock left by one test never changes what another can allocate.
   for (const code of ["HOU-SOA-100", "HOU-TPR-12", "HOU-DET-2K", "GRO-SUG-1K", "ELE-LED-9W", "ELE-CHG-C20"]) {
-    const row = await db.sku.findUniqueOrThrow({ where: { code }, select: { id: true, code: true } });
+    const row = await db.sku.findFirstOrThrow({ where: { code }, select: { id: true, code: true } });
     const batch = await db.batch.findFirstOrThrow({ where: { skuId: row.id, isDefault: true }, select: { id: true } });
     sku[code] = { ...row, defaultBatchId: batch.id };
   }

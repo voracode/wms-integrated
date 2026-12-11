@@ -65,7 +65,7 @@ describe("units of the group", () => {
   it("own the existing master data, and the seeded brands are linked", async () => {
     const dil = await db.warehouse.findUniqueOrThrow({ where: { code: "DIL" } });
     expect(dil.businessUnitId).toBe(vrk.id);
-    const sku = await db.sku.findUniqueOrThrow({ where: { code: "GRO-RIC-25" }, include: { brandRef: true } });
+    const sku = await db.sku.findFirstOrThrow({ where: { code: "GRO-RIC-25" }, include: { brandRef: true } });
     expect(sku.businessUnitId).toBe(vrk.id);
     expect(sku.brandRef?.code).toBe("DILI-STAPLES");
     expect(sku.brandRef?.businessUnitId).toBe(vrk.id);

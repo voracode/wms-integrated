@@ -168,7 +168,7 @@ export async function addUnlistedCountLine(
 
     const bin = await resolveBin(tx, count.warehouseId, input.binCode);
     if (!bin || !(COUNTED_ZONE_TYPES as readonly string[]).includes(bin.zone.type)) throw new DomainError("binNotFound");
-    const resolved = await resolveSkuCode(tx, input.skuCode);
+    const resolved = await resolveSkuCode(tx, count.warehouseId, input.skuCode);
     if (!resolved) throw new DomainError("unknownCode");
     const { sku } = resolved;
     if (sku.trackingType === "SERIAL") throw new DomainError("countSerialUnsupported", { sku: sku.code });

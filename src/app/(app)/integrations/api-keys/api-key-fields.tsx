@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 
 import { Field, FieldCheckbox, FieldSelect } from "@/components/forms/action-form";
 import { FormSection } from "@/components/forms/form-section";
+import { UnitField } from "@/components/forms/unit-field";
 
 import { scopeGroups } from "./_components/catalog-view";
 import { ChecklistPicker } from "./_components/checklist-picker";
@@ -21,15 +22,16 @@ export interface ApiKeyDefaults {
 
 /**
  * The fields of the API-key form, shared by "new key" and "edit key". They render inside an `ActionForm` (the
- * parent supplies the form, the action and the buttons). The system is chosen once, at creation.
+ * parent supplies the form, the action and the buttons). The system and the business unit are chosen once, at creation.
  */
-export async function ApiKeyFields({ editing, defaults }: { editing: boolean; defaults?: ApiKeyDefaults }) {
+export async function ApiKeyFields({ editing, defaults, unit }: { editing: boolean; defaults?: ApiKeyDefaults; unit?: { code: string; name: string } }) {
   const [t, tSystem] = await Promise.all([getTranslations("hubAdmin"), getTranslations("system")]);
 
   return (
     <>
       <FormSection title={t("keyForm.sections.details")}>
         <Field name="name" label={t("keyForm.name")} required defaultValue={defaults?.name} maxLength={120} autoFocus={!editing} hint={t("keyForm.nameHint")} />
+        <UnitField locked={editing ? unit : undefined} />
         <FieldSelect
           name="system"
           label={t("keyForm.system")}

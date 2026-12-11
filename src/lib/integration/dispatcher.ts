@@ -107,12 +107,17 @@ export async function pollOutbox(deps: DispatchDeps, workerId: string): Promise<
 
 async function fanOut(deps: DispatchDeps, eventId: string): Promise<{ id: string }[]> {
   return deps.db.$transaction(async (tx) => {
-    const event = await tx.outboxEvent.findUniqueOrThrow({ where: { id: eventId }, select: { id: true, eventType: true } });
+    const event = await tx.outboxEvent.findUniqueOrThrow({ where: { id: eventId }, select: { id: true, eventType: true, businessUnitId: true } });
+    // Only endpoints of the event's business unit: each unit is its own company with its own systems.
     // Live endpoints, plus endpoints that are switched off but HAVE worked or failed before (a tripped breaker, an admin
     // pause): their deliveries are created and HELD, so switching them back on releases everything they missed. An
     // endpoint that has never run (created, never activated) is not given a backlog.
     const endpoints = await tx.webhookEndpoint.findMany({
-      where: { OR: [{ isActive: true, disabledAt: null }, { OR: [{ lastSuccessAt: { not: null } }, { lastFailureAt: { not: null } }] }] },
+      where: {
+        // (The database always fills the unit; an event without one would go nowhere rather than everywhere.)
+        ...(event.businessUnitId ? { businessUnitId: event.businessUnitId } : { id: { in: [] } }),
+        OR: [{ isActive: true, disabledAt: null }, { OR: [{ lastSuccessAt: { not: null } }, { lastFailureAt: { not: null } }] }],
+      },
       select: { id: true, subscribedEvents: true, maxAttempts: true, isActive: true, disabledAt: true },
     });
     const now = deps.now();

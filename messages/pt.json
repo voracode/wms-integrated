@@ -131,7 +131,8 @@
     "channels": "Canais de venda",
     "users": "Utilizadores e perfis",
     "auditTrail": "Registo de auditoria",
-    "settings": "Definições"
+    "settings": "Definições",
+    "businessUnits": "Unidades de negócio"
   },
   "auth": {
     "signInTitle": "Iniciar sessão no WMS",
@@ -602,7 +603,12 @@
     "userAllUnitsRole": "Só um super administrador ou um auditor financeiro pode ver todas as unidades de negócio.",
     "userNeedsUnit": "Atribua ao utilizador pelo menos uma unidade de negócio.",
     "userUnitUnknown": "Uma das unidades de negócio escolhidas não existe.",
-    "userWarehouseOutsideUnits": "Cada armazém (e o armazém predefinido) tem de pertencer a uma das unidades de negócio do utilizador."
+    "userWarehouseOutsideUnits": "Cada armazém (e o armazém predefinido) tem de pertencer a uma das unidades de negócio do utilizador.",
+    "businessUnitCodeInvalid": "O código da unidade deve ter 2–10 letras maiúsculas ou dígitos.",
+    "businessUnitDuplicate": "Já existe uma unidade de negócio com este código.",
+    "businessUnitAccentInvalid": "A cor de destaque deve ter a forma #RRGGBB.",
+    "businessUnitCurrencyInvalid": "A moeda deve ser um código de três letras como USD.",
+    "businessUnitDefaultInactive": "A unidade de negócio predefinida não pode ser desativada."
   },
   "search": {
     "label": "Pesquisa global",
@@ -1059,7 +1065,8 @@
       "noPickFace": "Sem frente de picking fixa",
       "stocked": "Armazenado aqui",
       "stockedHint": "Desassinale se este armazém nunca guarda o artigo."
-    }
+    },
+    "brands": "Marcas"
   },
   "inbound": {
     "po": {
@@ -3140,5 +3147,47 @@
     "unitAccess": "Unidades de negócio",
     "unitAccessHint": "O utilizador só vê os armazéns, SKUs, fornecedores e canais destas unidades. Armazéns de outras unidades são ignorados.",
     "noUnits": "Nenhuma unidade de negócio"
+  },
+  "brands": {
+    "title": "Marcas",
+    "description": "As marcas que cada unidade de negócio vende. A marca de um SKU é ligada aqui quando o nome da marca é guardado.",
+    "empty": "Ainda não há marcas nas unidades que está a ver.",
+    "skus": "SKUs",
+    "new": "Nova marca",
+    "newDescription": "A marca pertence a uma unidade de negócio; o código é gerado a partir do nome.",
+    "create": "Criar marca",
+    "nameHint": "Tal como impresso no produto, p. ex. Mr. Loriku.",
+    "logo": "Logótipo",
+    "logoHint": "Um ficheiro da aplicação (/brand/ml.png) ou um endereço https://. Opcional."
+  },
+  "adminUnits": {
+    "title": "Unidades de negócio",
+    "description": "As empresas do grupo. Cada uma tem os seus armazéns, SKUs, fornecedores, canais e integrações.",
+    "new": "Nova unidade de negócio",
+    "newDescription": "Uma nova empresa do grupo. Dê acesso aos utilizadores em Utilizadores e funções.",
+    "create": "Criar unidade",
+    "sections": {
+      "identity": "Empresa",
+      "identityLook": "Logótipo e cor"
+    },
+    "lookDescription": "Mostrados no seletor de unidade e na barra superior quando a unidade está selecionada.",
+    "codeHint": "2–10 letras maiúsculas ou dígitos, p. ex. BRD. Usado nos números de documentos; não pode ser alterado depois.",
+    "legalName": "Denominação social",
+    "legalNameHint": "O nome registado da empresa impresso nos documentos.",
+    "currency": "Moeda",
+    "activeHint": "Uma unidade desativada desaparece do seletor e as suas chaves de API deixam de funcionar.",
+    "defaultAlwaysActive": "Esta é a unidade predefinida (registos criados sem unidade vêm para aqui), por isso está sempre ativa.",
+    "logo": "Logótipo",
+    "logoHint": "Um ficheiro da aplicação (/brand/vrk.png) ou um endereço https://.",
+    "accent": "Cor de destaque",
+    "accentHint": "#RRGGBB, p. ex. #E3262B.",
+    "default": "Predefinida",
+    "counts": {
+      "warehouses": "Armazéns",
+      "skus": "SKUs",
+      "suppliers": "Fornecedores",
+      "channels": "Canais",
+      "brands": "Marcas"
+    }
   }
 }

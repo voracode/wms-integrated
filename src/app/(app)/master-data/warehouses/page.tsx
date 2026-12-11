@@ -17,7 +17,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { getDb } from "@/lib/db";
 import { clampPage, pageWindow, parseListParams, type ListConfig, type RawSearchParams } from "@/lib/list-params";
 import { requirePermission } from "@/lib/rbac/guards";
-import { unitWhere } from "@/lib/unit-context";
+import { UnitTag } from "@/components/data/unit-tag";
+import { getUnitScope, unitWhere } from "@/lib/unit-context";
 
 import { activateWarehousesAction, deactivateWarehousesAction } from "./actions";
 
@@ -53,8 +54,9 @@ export default async function WarehousesPage({ searchParams }: { searchParams: P
     where,
     orderBy: [{ [params.sort]: params.dir }, { code: "asc" }],
     ...pageWindow(params),
-    include: { _count: { select: { zones: true, bins: true, userAccess: true } } },
+    include: { businessUnit: { select: { code: true } }, _count: { select: { zones: true, bins: true, userAccess: true } } },
   });
+  const groupMode = !(await getUnitScope()).current;
 
   const sort = (label: string, field: string) => <SortHeader label={label} field={field} basePath={BASE} params={params} config={CONFIG} />;
 
@@ -127,6 +129,7 @@ export default async function WarehousesPage({ searchParams }: { searchParams: P
                       <Link href={`${BASE}/${warehouse.id}`} className="font-mono font-medium text-primary hover:underline">
                         {warehouse.code}
                       </Link>
+                      <UnitTag code={warehouse.businessUnit.code} show={groupMode} />
                     </TableCell>
                     <TableCell className="font-medium">{warehouse.name}</TableCell>
                     <TableCell className="text-muted-foreground">{[warehouse.city, warehouse.municipality].filter(Boolean).join(" · ") || "—"}</TableCell>

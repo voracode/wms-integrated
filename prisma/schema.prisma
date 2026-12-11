@@ -484,6 +484,7 @@ model BusinessUnit {
   brands           Brand[]
   warehouses       Warehouse[]
   skus             Sku[]
+  skuBarcodes      SkuBarcode[]
   skuCategories    SkuCategory[]
   suppliers        Supplier[]
   salesChannels    SalesChannel[]
@@ -792,7 +793,8 @@ model SkuCategory {
 
 model Sku {
   id                        String             @id @default(uuid(7)) @db.Uuid
-  code                      String             @unique
+  /// Unique within the owning business unit; two units may use the same code.
+  code                      String
   name                      String
   description               String?
   categoryId                String             @db.Uuid
@@ -856,7 +858,9 @@ model Sku {
   channelListings   ChannelListing[]
   journalLines      JournalLine[]
 
-  @@unique([source, externalId])
+  @@unique([businessUnitId, code])
+  @@unique([businessUnitId, source, externalId])
+  @@index([code])
   @@index([categoryId])
   @@index([businessUnitId])
   @@index([brandId])
@@ -869,22 +873,30 @@ model Sku {
 model SkuBarcode {
   id        String      @id @default(uuid(7)) @db.Uuid
   skuId     String      @db.Uuid
-  barcode   String      @unique
+  /// Copied from the SKU by a trigger (any value sent is overwritten), so a
+  /// barcode is unique within a unit: two units may each have a SKU for the same
+  /// physical item with the same EAN.
+  businessUnitId String @default(dbgenerated("wms_default_business_unit_id()")) @db.Uuid
+  barcode   String
   type      BarcodeType @default(EAN13)
   /// Base units represented by one scan (1 for each, 12 for a case barcode…).
   packQty   Int         @default(1)
   isPrimary Boolean     @default(false)
   createdAt DateTime    @default(now())
 
-  sku Sku @relation(fields: [skuId], references: [id], onDelete: Cascade)
+  sku          Sku          @relation(fields: [skuId], references: [id], onDelete: Cascade)
+  businessUnit BusinessUnit @relation(fields: [businessUnitId], references: [id], onDelete: Restrict)
 
+  @@unique([businessUnitId, barcode])
+  @@index([barcode])
   @@index([skuId])
   @@map("sku_barcodes")
 }
 
 model Supplier {
   id               String         @id @default(uuid(7)) @db.Uuid
-  code             String         @unique
+  /// Unique within the business unit (a supplier used by two units is two rows).
+  code             String
   name             String
   /// Business unit that buys from this supplier (suppliers are per unit).
   /// Omitted on insert → the default unit.
@@ -914,7 +926,9 @@ model Supplier {
   requisitions   PurchaseRequisition[]
   rmaLines       RmaLine[]
 
-  @@unique([source, externalId])
+  @@unique([businessUnitId, code])
+  @@unique([businessUnitId, source, externalId])
+  @@index([code])
   @@index([businessUnitId])
   @@map("suppliers")
 }
@@ -2167,10 +2181,14 @@ model OutboxEvent {
   /// Deterministic business key (e.g. grn.created:<grnId>) preventing duplicate events.
   dedupeKey     String?      @unique
   warehouseId   String?      @db.Uuid
+  /// Unit whose webhook endpoints receive the event. Filled by a trigger from the
+  /// warehouse when not given; the default unit when neither is known.
+  businessUnitId String?     @db.Uuid
   createdAt     DateTime     @default(now())
 
   deliveries WebhookDelivery[]
 
+  @@index([businessUnitId])
   @@index([status, availableAt])
   @@index([aggregateType, aggregateId])
   @@index([eventType, createdAt])

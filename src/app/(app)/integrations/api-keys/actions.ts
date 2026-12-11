@@ -9,6 +9,7 @@ import { endOfDiliDay, parseDiliLocal } from "@/lib/datetime";
 import { formError, formValues, parseForm } from "@/lib/form-state";
 import { createApiKey, revokeApiKey, rotateApiKey, updateApiKey } from "@/lib/integration/admin";
 import { isApiScope } from "@/lib/integration/catalog";
+import { resolveTargetUnit } from "@/lib/unit-context";
 import { checkbox, isUuid, num, oneOf, optionalText, text } from "@/lib/validation";
 
 import { checkedValues, INTEGRATION_SYSTEMS, type HubFormState } from "./_components/hub-shared";
@@ -56,6 +57,7 @@ export async function createApiKeyAction(_previous: HubFormState, formData: Form
 
   try {
     const created = await createApiKey(actor, {
+      businessUnitId: await resolveTargetUnit(values.businessUnitId),
       name: parsed.data.name,
       system: parsed.data.system,
       scopes,

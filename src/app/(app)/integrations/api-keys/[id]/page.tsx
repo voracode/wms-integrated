@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate, formatDateTime, toDiliDateKey } from "@/lib/datetime";
 import { getDb } from "@/lib/db";
+import { requireVisibleUnit } from "@/lib/unit-context";
 import { requirePermission } from "@/lib/rbac/guards";
 import { isUuid } from "@/lib/validation";
 
@@ -27,11 +28,12 @@ async function load(idParam: string) {
   const key = await getDb().apiKey.findUnique({
     where: { id: idParam },
     select: {
-      id: true, name: true, system: true, keyPrefix: true, scopes: true, allowedChannels: true, isActive: true, rateLimitPerMinute: true,
+      id: true, name: true, system: true, businessUnitId: true, businessUnit: { select: { code: true, name: true } }, keyPrefix: true, scopes: true, allowedChannels: true, isActive: true, rateLimitPerMinute: true,
       expiresAt: true, revokedAt: true, lastUsedAt: true, lastUsedIp: true, createdAt: true,
     },
   });
   if (!key) notFound();
+  await requireVisibleUnit(key.businessUnitId);
   return key;
 }
 
@@ -43,12 +45,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ApiKeyPage({ params, searchParams }: Props) {
   await requirePermission("integrations.manage");
-  const [{ id }, raw, t, tSystem, locale] = await Promise.all([params, searchParams, getTranslations("hubAdmin"), getTranslations("system"), getLocale()]);
+  const [{ id }, raw, t, tSystem, tu, locale] = await Promise.all([params, searchParams, getTranslations("hubAdmin"), getTranslations("system"), getTranslations("units"), getLocale()]);
   const key = await load(id);
   const state = apiKeyState(key, new Date());
   const revoked = key.revokedAt !== null;
 
   const facts: [string, string][] = [
+    [tu("unit"), `${key.businessUnit.code} — ${key.businessUnit.name}`],
     [t("keys.columns.system"), tSystem(key.system)],
     [t("keys.columns.prefix"), key.keyPrefix],
     [t("keys.createdAt"), formatDateTime(key.createdAt, locale)],
@@ -85,6 +88,7 @@ export default async function ApiKeyPage({ params, searchParams }: Props) {
       <ActionForm action={updateApiKeyAction} hidden={{ id: key.id }} cancelHref={BASE} readOnly={revoked}>
         <ApiKeyFields
           editing
+          unit={key.businessUnit}
           defaults={{
             name: key.name,
             system: key.system,

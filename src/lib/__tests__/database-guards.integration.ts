@@ -103,8 +103,8 @@ describe("goods receipts", () => {
       id: manager.id, email: manager.email, role: manager.role, allWarehouses: manager.allWarehouses,
       warehouseIds: manager.warehouseAccess.map((a) => a.warehouseId),
     };
-    const sku = await db.sku.findUniqueOrThrow({ where: { code: "GRO-RIC-25" }, select: { id: true } });
-    const supplier = await db.supplier.findUniqueOrThrow({ where: { code: "SUP-STPL" }, select: { id: true } });
+    const sku = await db.sku.findFirstOrThrow({ where: { code: "GRO-RIC-25" }, select: { id: true } });
+    const supplier = await db.supplier.findFirstOrThrow({ where: { code: "SUP-STPL" }, select: { id: true } });
     const { id: poId } = await createPurchaseOrder(actor, {
       supplierId: supplier.id, warehouseId: warehouse.id, expectedDate: null, notes: null, release: true,
       lines: [{ skuId: sku.id, qty: 5, unitCost: "1.0000" }],
@@ -126,8 +126,8 @@ describe("document sanity", () => {
       id: manager.id, email: manager.email, role: manager.role, allWarehouses: manager.allWarehouses,
       warehouseIds: manager.warehouseAccess.map((a) => a.warehouseId),
     };
-    const sku = await db.sku.findUniqueOrThrow({ where: { code: "GRO-RIC-25" }, select: { id: true } });
-    const supplier = await db.supplier.findUniqueOrThrow({ where: { code: "SUP-STPL" }, select: { id: true } });
+    const sku = await db.sku.findFirstOrThrow({ where: { code: "GRO-RIC-25" }, select: { id: true } });
+    const supplier = await db.supplier.findFirstOrThrow({ where: { code: "SUP-STPL" }, select: { id: true } });
     const { id: poId } = await createPurchaseOrder(actor, {
       supplierId: supplier.id, warehouseId: warehouse.id, expectedDate: null, notes: null, release: false,
       lines: [{ skuId: sku.id, qty: 5, unitCost: "1.0000" }],

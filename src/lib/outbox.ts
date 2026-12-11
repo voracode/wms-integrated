@@ -9,6 +9,8 @@ export interface OutboxEventInput {
   eventType: string;
   payload: Prisma.InputJsonValue;
   warehouseId?: string | null;
+  /** Unit whose endpoints receive the event; omitted = the unit of `warehouseId` (filled by the database). */
+  businessUnitId?: string | null;
   /** Business reference (PO / order number) to correlate events across systems. */
   correlationId?: string | null;
   /**
@@ -34,6 +36,7 @@ export async function enqueueEvent(tx: Tx, event: OutboxEventInput): Promise<str
       eventVersion: event.eventVersion ?? 1,
       payload: event.payload,
       warehouseId: event.warehouseId ?? null,
+      businessUnitId: event.businessUnitId ?? null,
       correlationId: event.correlationId ?? null,
       dedupeKey: event.dedupeKey ?? null,
     },
