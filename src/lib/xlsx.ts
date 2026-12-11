@@ -76,22 +76,30 @@ function cell(ref: string, value: CellValue, kind: CellKind): string {
   return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xmlText(text)}</t></is></c>`;
 }
 
-function sheetXml(sheet: Sheet): string {
+/** Rows per piece of sheet XML: the sheet is built in pieces, never as one huge string. */
+const ROWS_PER_CHUNK = 2000;
+
+function sheetXml(sheet: Sheet): Buffer {
   const widths = sheet.columns.map((c) => c.width ?? Math.min(60, Math.max(10, c.header.length + 2, c.kind === "text" || !c.kind ? 18 : 12)));
   const cols = widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("");
   const header = `<row r="1">${sheet.columns.map((c, i) => `<c r="${columnName(i)}1" t="inlineStr" s="1"><is><t xml:space="preserve">${xmlText(c.header)}</t></is></c>`).join("")}</row>`;
-  const body = sheet.rows
-    .map((row, r) => `<row r="${r + 2}">${sheet.columns.map((c, i) => cell(`${columnName(i)}${r + 2}`, row[i], c.kind ?? "text")).join("")}</row>`)
-    .join("");
+  const body: Buffer[] = [];
+  for (let start = 0; start < sheet.rows.length; start += ROWS_PER_CHUNK) {
+    let chunk = "";
+    for (let r = start; r < Math.min(sheet.rows.length, start + ROWS_PER_CHUNK); r++) {
+      const row = sheet.rows[r]!;
+      chunk += `<row r="${r + 2}">${sheet.columns.map((c, i) => cell(`${columnName(i)}${r + 2}`, row[i], c.kind ?? "text")).join("")}</row>`;
+    }
+    body.push(Buffer.from(chunk, "utf8"));
+  }
   const last = `${columnName(Math.max(0, sheet.columns.length - 1))}${sheet.rows.length + 1}`;
-  return (
+  const head =
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
     `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
     `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` +
-    `<cols>${cols}</cols><sheetData>${header}${body}</sheetData>` +
-    (sheet.columns.length > 0 ? `<autoFilter ref="A1:${last}"/>` : "") +
-    `</worksheet>`
-  );
+    `<cols>${cols}</cols><sheetData>${header}`;
+  const tail = `</sheetData>` + (sheet.columns.length > 0 ? `<autoFilter ref="A1:${last}"/>` : "") + `</worksheet>`;
+  return Buffer.concat([Buffer.from(head, "utf8"), ...body, Buffer.from(tail, "utf8")]);
 }
 
 /** Sheet names: at most 31 characters, none of : \ / ? * [ ], unique within the workbook. */
@@ -203,7 +211,7 @@ export function buildXlsx(sheets: Sheet[]): Buffer {
       ),
     },
     { name: "xl/styles.xml", data: text(STYLES) },
-    ...sheets.map((sheet, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: text(sheetXml(sheet)) })),
+    ...sheets.map((sheet, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: sheetXml(sheet) })),
   ];
   return zip(entries);
 }

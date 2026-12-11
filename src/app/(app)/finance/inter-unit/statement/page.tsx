@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { formatUSD } from "@/lib/currency";
 import { formatDate, isDateKey, toDiliDateKey } from "@/lib/datetime";
 import { getDb } from "@/lib/db";
-import { interUnitStatement } from "@/lib/finance/intercompany";
+import { interUnitStatement, STATEMENT_MAX_ROWS } from "@/lib/finance/intercompany";
 import { requirePermission } from "@/lib/rbac/guards";
 import { visibleUnitIds } from "@/lib/unit-context";
 import { isUuid } from "@/lib/validation";
@@ -33,13 +33,15 @@ export default async function StatementPage({ searchParams }: Props) {
   const today = toDiliDateKey(new Date());
   const defaultFrom = `${Number(today.slice(0, 4)) - (today.slice(5, 7) <= "03" ? 1 : 0)}-${String(((Number(today.slice(5, 7)) + 8) % 12) + 1).padStart(2, "0")}-01`;
   const fromKey = isDateKey(one(raw.from)) ? one(raw.from) : defaultFrom;
-  const toKey = isDateKey(one(raw.to)) ? one(raw.to) : today;
+  // An end before the start reads as the start: the statement, its form and its closing line all say the same.
+  const asked = isDateKey(one(raw.to)) ? one(raw.to) : today;
+  const toKey = asked < fromKey ? fromKey : asked;
 
   const units = await getDb().businessUnit.findMany({ where: { id: { in: [unitId, withId] } }, select: { id: true, code: true, name: true } });
   const unit = units.find((u) => u.id === unitId);
   const other = units.find((u) => u.id === withId);
   if (!unit || !other) notFound();
-  const statement = await interUnitStatement(unitId, withId, { fromKey, toKey: toKey < fromKey ? fromKey : toKey });
+  const statement = await interUnitStatement(unitId, withId, { fromKey, toKey });
   const money = (v: { isZero(): boolean; toNumber(): number }) => (v.isZero() ? "—" : formatUSD(v.toNumber()));
 
   return (
@@ -111,6 +113,7 @@ export default async function StatementPage({ searchParams }: Props) {
           </TableFooter>
         </Table>
       </Card>
+      {statement.truncated && <p className="text-sm text-warning">{t("statementTruncated", { n: STATEMENT_MAX_ROWS })}</p>}
       <p className="text-xs text-muted-foreground">{t("netHint", { unit: unit.code, other: other.code })}</p>
     </div>
   );

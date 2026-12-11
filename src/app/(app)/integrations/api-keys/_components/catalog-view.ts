@@ -51,6 +51,11 @@ const EVENT_MESSAGE = {
   "transfer.received": "transferReceived",
   "inventory.count_approved": "inventoryCountApproved",
   "journal.created": "journalCreated",
+  "settlement.recorded": "settlementRecorded",
+  "claim.raised": "claimRaised",
+  "claim.decided": "claimDecided",
+  "period.closed": "periodClosed",
+  "period.reopened": "periodReopened",
   "rma.authorized": "rmaAuthorized",
   "rma.rejected": "rmaRejected",
   "rma.cancelled": "rmaCancelled",
@@ -64,9 +69,9 @@ const EVENT_MESSAGE = {
 const EVENT_GROUPS = [
   { group: "inbound", events: ["grn.created", "grn.qc_completed", "grn.completed", "requisition.approved"] },
   { group: "outbound", events: ["order.received", "order.cancelled", "order.short_closed", "order.shipped", "pick.short", "shipment.created"] },
-  { group: "inventory", events: ["transfer.shipped", "transfer.received", "inventory.count_approved", "stock.atp_changed"] },
+  { group: "inventory", events: ["transfer.shipped", "transfer.received", "claim.raised", "claim.decided", "inventory.count_approved", "stock.atp_changed"] },
   { group: "returns", events: ["rma.authorized", "rma.rejected", "rma.cancelled", "rma.received", "rma.completed"] },
-  { group: "accounting", events: ["journal.created"] },
+  { group: "accounting", events: ["journal.created", "settlement.recorded", "period.closed", "period.reopened"] },
   { group: "system", events: ["integration.ping"] },
 ] as const satisfies readonly { group: "inbound" | "outbound" | "inventory" | "returns" | "accounting" | "system"; events: readonly EventType[] }[];
 

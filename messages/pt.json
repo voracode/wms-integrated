@@ -136,7 +136,8 @@
     "businessUnits": "Unidades de negócio",
     "interUnitBalances": "Saldos entre unidades",
     "periodClose": "Fecho mensal",
-    "unitReports": "Relatórios da unidade"
+    "unitReports": "Relatórios da unidade",
+    "financeOverview": "Visão financeira"
   },
   "auth": {
     "signInTitle": "Iniciar sessão no WMS",
@@ -643,7 +644,8 @@
     "listingDuplicateRow": "Linha {n}: {sku} aparece mais de uma vez.",
     "listingSkuUnknown": "Linha {n}: não existe o SKU {sku} nesta unidade.",
     "listingExternalTaken": "Linha {n}: {sku} já está ligado a outro SKU.",
-    "exportTooLarge": "Mais de {n} linhas: escolha um período mais curto ou menos armazéns."
+    "exportTooLarge": "Mais de {n} linhas: escolha um período mais curto ou menos armazéns.",
+    "claimOwnDecision": "Foi você que abriu esta reclamação, por isso outra pessoa da unidade remetente tem de a decidir."
   },
   "search": {
     "label": "Pesquisa global",
@@ -1595,7 +1597,8 @@
       "returnable": "Até {qty} de {received} recebidos",
       "returnPrice": "preço {price}",
       "returnQty": "Quantidade",
-      "returnCondition": "Estado"
+      "returnCondition": "Estado",
+      "claimOwnHint": "Foi você que abriu esta reclamação: outro aprovador da unidade remetente decide-a."
     },
     "counts": {
       "title": "Contagens cíclicas",
@@ -2583,7 +2586,12 @@
       "rmaCompleted": "Uma devolução foi inspecionada e o destino da mercadoria decidido",
       "requisitionApproved": "Uma requisição de compra foi aprovada e está pronta para o ERP",
       "stockAtpChanged": "A quantidade disponível para prometer de um SKU mudou para um canal de venda",
-      "integrationPing": "Um evento de teste enviado pelo Hub de integração"
+      "integrationPing": "Um evento de teste enviado pelo Hub de integração",
+      "settlementRecorded": "Foi registado um pagamento ou compensação entre duas unidades de negócio (cada unidade recebe o seu lado)",
+      "claimRaised": "Mercadoria de uma transferência entre unidades foi dada como em falta e abriu-se uma reclamação",
+      "claimDecided": "Uma reclamação de mercadoria em falta foi aceite ou rejeitada pela unidade remetente",
+      "periodClosed": "Uma unidade de negócio fechou um mês das suas contas",
+      "periodReopened": "Uma unidade de negócio reabriu o último mês fechado"
     },
     "keys": {
       "title": "Chaves de API",
@@ -3583,7 +3591,8 @@
       "settledOn": "Data",
       "reference": "Referência",
       "referenceHint": "Número da transferência bancária ou semelhante.",
-      "notes": "Notas"
+      "notes": "Notas",
+      "statementTruncated": "Só os primeiros {n} lançamentos são listados: escolha um período mais curto para ver o resto. O saldo final conta todos os lançamentos."
     },
     "periods": {
       "title": "Fecho mensal",
@@ -3605,6 +3614,29 @@
       "month": "Mês",
       "notes": "Notas",
       "historyTitle": "Histórico"
+    },
+    "overview": {
+      "title": "Visão financeira",
+      "description": "Mês a mês: o que as unidades devem umas às outras e quanto vale o seu stock.",
+      "range": "Período mostrado",
+      "months": "{n} meses",
+      "emptyTitle": "Nenhuma unidade de negócio selecionada",
+      "emptyDescription": "Escolha uma ou mais unidades no seletor de unidade para ver os valores.",
+      "stockNow": "Valor do stock hoje",
+      "stockNowHint": "Todas as unidades selecionadas, ao custo de hoje",
+      "owedNow": "Devido entre unidades",
+      "owedNowHint": "Soma do que cada unidade selecionada tem a receber, em termos líquidos, das outras; as unidades devedoras devem {owes}. No grupo inteiro os dois valores são iguais.",
+      "closedLast": "Fechado para {month}",
+      "closedLastHint": "Unidades que já fecharam as contas do mês passado",
+      "netTitle": "Posição líquida com as outras unidades",
+      "netHint": "Contas a receber − a pagar intragrupo no fim do mês. Acima de zero: as outras unidades devem a esta; abaixo: esta deve-lhes.",
+      "stockTitle": "Valor do stock no fim do mês",
+      "stockHint": "O valor fixado por cada fecho mensal; o mês corrente mostra o valor de hoje. Meses não fechados ficam em branco.",
+      "tableTitle": "Por mês",
+      "month": "Mês",
+      "live": "atual",
+      "netShort": "Líquido",
+      "footnote": "Valores em USD, dos diários de cada unidade. Um mês reaberto e fechado de novo mostra o novo valor de fecho."
     }
   }
 }

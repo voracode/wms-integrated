@@ -29,6 +29,7 @@ export function TimeSeriesChart({
   dayColumn,
   locale,
   integer = false,
+  dots = false,
 }: {
   data: TimeSeriesPoint[];
   series: TimeSeriesDefinition[];
@@ -40,6 +41,8 @@ export function TimeSeriesChart({
   locale: string;
   /** Whole numbers only (counts): no decimal ticks. */
   integer?: boolean;
+  /** Mark every point (for sparse series, where a lone value would otherwise not show). */
+  dots?: boolean;
 }) {
   const format = (value: number) => formatNumber(value, locale, { maximumFractionDigits: integer ? 0 : 2 });
   const heading = (point: Record<string, unknown>) => String(point.label ?? "");
@@ -70,7 +73,7 @@ export function TimeSeriesChart({
                   stroke={SERIES_COLORS[s.color % SERIES_COLORS.length]}
                   strokeWidth={2}
                   strokeDasharray={s.dashed ? "5 4" : undefined}
-                  dot={false}
+                  dot={dots ? { r: 4, strokeWidth: 2, stroke: "var(--card)", fill: SERIES_COLORS[s.color % SERIES_COLORS.length] } : false}
                   activeDot={{ r: 4, stroke: "var(--card)", strokeWidth: 2 }}
                   isAnimationActive={false}
                 />
@@ -97,7 +100,7 @@ export function TimeSeriesChart({
       <SrTable
         caption={caption}
         columns={[dayColumn, ...series.map((s) => s.label)]}
-        rows={data.map((point) => [point.label, ...series.map((s) => format(Number(point[s.key] ?? 0)))])}
+        rows={data.map((point) => [point.label, ...series.map((s) => (point[s.key] === undefined ? "—" : format(Number(point[s.key]))))])}
       />
     </figure>
   );

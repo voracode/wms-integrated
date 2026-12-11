@@ -736,7 +736,9 @@ export default async function TransferPage({ params, searchParams }: Props) {
       )}
 
       {transfer.claims.map((claim) => {
-        const decide = claim.status === "OPEN" && atSource && canApprove;
+        // Who raised a claim does not decide it (except a super admin).
+        const ownClaim = claim.raisedById === session.user.id && role !== "SUPER_ADMIN";
+        const decide = claim.status === "OPEN" && atSource && canApprove && !ownClaim;
         return (
           <Card key={claim.id}>
             <CardHeader>
@@ -796,6 +798,9 @@ export default async function TransferPage({ params, searchParams }: Props) {
                   </div>
                 )}
               </dl>
+              {claim.status === "OPEN" && ownClaim && atSource && canApprove && (
+                <p className="text-sm text-muted-foreground">{t("claimOwnHint")}</p>
+              )}
               {decide && (
                 <form action={decideClaimAction} className="space-y-3">
                   <input type="hidden" name="id" value={transfer.id} />

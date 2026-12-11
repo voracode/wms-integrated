@@ -3,6 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { diliLocalToUtc, parseDateOnly, toDiliDateKey } from "../datetime";
 import { getDb, type Tx } from "../db";
 import { auditAs, DomainError, requireBusinessUnit, requireCan, type Actor } from "../domain";
+import { enqueueEvent } from "../outbox";
 
 /**
  * Month-end close per business unit.
@@ -50,8 +51,14 @@ export async function closePeriod(actor: Actor, input: { businessUnitId: string;
     if (latest && toDiliKeyOfDate(latest.periodEnd) >= endKey) throw new DomainError("periodAlreadyClosed", { date: toDiliKeyOfDate(latest.periodEnd) });
 
     const stockValue = await stockValueAt(tx, unit.id, endKey);
-    await tx.accountingPeriodClose.create({
+    const close = await tx.accountingPeriodClose.create({
       data: { businessUnitId: unit.id, periodEnd: parseDateOnly(endKey), stockValue, notes: input.notes?.trim() || null, closedById: actor.id },
+      select: { id: true },
+    });
+    await enqueueEvent(tx, {
+      aggregateType: "AccountingPeriodClose", aggregateId: close.id, eventType: "period.closed", dedupeKey: `period.closed:${close.id}`,
+      businessUnitId: unit.id, correlationId: `${unit.code}:${endKey}`,
+      payload: { businessUnit: unit.code, closedThrough: endKey, stockValue: stockValue.toFixed(2) },
     });
     await auditAs(tx, actor, { action: "period.close", entityType: "BusinessUnit", entityId: unit.id, after: { unit: unit.code, periodEnd: endKey, stockValue: stockValue.toFixed(2) } });
     return { periodEnd: endKey, stockValue: stockValue.toFixed(2) };
@@ -69,6 +76,16 @@ export async function reopenLatestPeriod(actor: Actor, businessUnitId: string, r
     if (!latest) throw new DomainError("invalidState");
     await tx.accountingPeriodClose.delete({ where: { id: latest.id } });
     const periodEnd = toDiliKeyOfDate(latest.periodEnd);
+    // What stays closed now: the close before this one, if any.
+    const previous = await tx.accountingPeriodClose.findFirst({ where: { businessUnitId }, orderBy: { periodEnd: "desc" }, select: { periodEnd: true } });
+    await enqueueEvent(tx, {
+      aggregateType: "AccountingPeriodClose", aggregateId: latest.id, eventType: "period.reopened", dedupeKey: `period.reopened:${latest.id}`,
+      businessUnitId, correlationId: `${latest.businessUnit.code}:${periodEnd}`,
+      payload: {
+        businessUnit: latest.businessUnit.code, reopened: periodEnd, closedThrough: previous ? toDiliKeyOfDate(previous.periodEnd) : null,
+        reason: reason.trim().slice(0, 500),
+      },
+    });
     await auditAs(tx, actor, {
       action: "period.reopen", entityType: "BusinessUnit", entityId: businessUnitId,
       before: { periodEnd, stockValue: latest.stockValue.toFixed(2) }, after: { reopened: true, reason: reason.trim().slice(0, 500) },

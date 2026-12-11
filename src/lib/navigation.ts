@@ -20,7 +20,7 @@ export type NavIconName =
   | "shipping" | "manifests" | "returns" | "analytics" | "labor" | "abc" | "integrations"
   | "keys" | "webhooks" | "deliveries" | "deadLetter" | "warehouses" | "bins" | "skus"
   | "suppliers" | "couriers" | "channels" | "users" | "businessUnits" | "audit" | "settings"
-  | "interUnit" | "periods" | "reports";
+  | "interUnit" | "periods" | "reports" | "financeOverview";
 
 export interface NavItem {
   href: string;
@@ -63,6 +63,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/analytics/labor", label: "laborKpis", icon: "labor", group: "analytics", permission: "labor.view", phase: 7 },
   { href: "/analytics/abc", label: "abcAnalysis", icon: "abc", group: "analytics", permission: "analytics.view", phase: 7 },
 
+  { href: "/finance/overview", label: "financeOverview", icon: "financeOverview", group: "finance", permission: "valuation.view", phase: 9 },
   { href: "/finance/inter-unit", label: "interUnitBalances", icon: "interUnit", group: "finance", permission: "valuation.view", phase: 9 },
   { href: "/finance/periods", label: "periodClose", icon: "periods", group: "finance", permission: "valuation.view", phase: 9 },
   { href: "/finance/reports", label: "unitReports", icon: "reports", group: "finance", permission: "analytics.view", phase: 9 },

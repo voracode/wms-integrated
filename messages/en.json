@@ -136,7 +136,8 @@
     "businessUnits": "Business units",
     "interUnitBalances": "Inter-unit balances",
     "periodClose": "Month-end close",
-    "unitReports": "Unit reports"
+    "unitReports": "Unit reports",
+    "financeOverview": "Finance overview"
   },
   "auth": {
     "signInTitle": "Sign in to WMS",
@@ -643,7 +644,8 @@
     "listingDuplicateRow": "Row {n}: {sku} appears more than once.",
     "listingSkuUnknown": "Row {n}: no SKU {sku} in this unit.",
     "listingExternalTaken": "Row {n}: {sku} is already linked to another SKU.",
-    "exportTooLarge": "More than {n} rows: choose a shorter period or fewer warehouses."
+    "exportTooLarge": "More than {n} rows: choose a shorter period or fewer warehouses.",
+    "claimOwnDecision": "You raised this claim, so someone else at the sending unit must decide it."
   },
   "search": {
     "label": "Global search",
@@ -1595,7 +1597,8 @@
       "returnable": "Up to {qty} of {received} received",
       "returnPrice": "price {price}",
       "returnQty": "Quantity",
-      "returnCondition": "Condition"
+      "returnCondition": "Condition",
+      "claimOwnHint": "You raised this claim: another approver of the sending unit decides it."
     },
     "counts": {
       "title": "Cycle counts",
@@ -2583,7 +2586,12 @@
       "rmaCompleted": "A return was inspected and its goods dispositioned",
       "requisitionApproved": "A purchase requisition was approved and is ready for the ERP",
       "stockAtpChanged": "The available-to-promise quantity of a SKU changed for a sales channel",
-      "integrationPing": "A test event sent from the Integration Hub"
+      "integrationPing": "A test event sent from the Integration Hub",
+      "settlementRecorded": "A payment or netting between two business units was recorded (each unit receives its side)",
+      "claimRaised": "Goods of an inter-unit transfer were declared missing and a claim was raised",
+      "claimDecided": "A claim for missing goods was accepted or rejected by the sending unit",
+      "periodClosed": "A business unit closed a month of its books",
+      "periodReopened": "A business unit reopened its latest closed month"
     },
     "keys": {
       "title": "API keys",
@@ -3583,7 +3591,8 @@
       "settledOn": "Date",
       "reference": "Reference",
       "referenceHint": "Bank transfer number or similar.",
-      "notes": "Notes"
+      "notes": "Notes",
+      "statementTruncated": "Only the first {n} entries are listed: choose a shorter period to see the rest. The closing balance counts every entry."
     },
     "periods": {
       "title": "Month-end close",
@@ -3605,6 +3614,29 @@
       "month": "Month",
       "notes": "Notes",
       "historyTitle": "History"
+    },
+    "overview": {
+      "title": "Finance overview",
+      "description": "Month by month: what the units owe each other and what their stock is worth.",
+      "range": "Period shown",
+      "months": "{n} months",
+      "emptyTitle": "No business unit selected",
+      "emptyDescription": "Choose one or more units in the unit switcher to see their figures.",
+      "stockNow": "Stock value now",
+      "stockNowHint": "All selected units, at today's cost",
+      "owedNow": "Owed between units",
+      "owedNowHint": "Sum of what each selected unit is owed on balance by the others; the units in debit owe {owes}. Within the whole group the two are equal.",
+      "closedLast": "Closed for {month}",
+      "closedLastHint": "Units that have closed last month's books",
+      "netTitle": "Net position with the other units",
+      "netHint": "Intercompany receivable − payable at month end. Above zero: the other units owe this unit; below: it owes them.",
+      "stockTitle": "Stock value at month end",
+      "stockHint": "The figure fixed by each month-end close; the current month shows today's value. Months not closed are left blank.",
+      "tableTitle": "By month",
+      "month": "Month",
+      "live": "live",
+      "netShort": "Net",
+      "footnote": "Amounts in USD from each unit's own journals. A month reopened and closed again shows its new closing figure."
     }
   }
 }

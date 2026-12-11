@@ -194,7 +194,12 @@ loses one (a sweep re-queues anything due that has no job).
   (circuit breaker) and its deliveries wait; switching it on releases them. A crashed worker's work is recovered by the sweep.
 * **Events** are the closed list in `src/lib/integration/catalog.ts` (`grn.*`, `order.*`, `shipment.created`, `transfer.*`, `rma.*`,
   `journal.created`, `requisition.approved`, `inventory.count_approved`, `pick.short`, `integration.ping`…); an endpoint subscribes to a
-  list or to `*`.
+  list or to `*`. Finance events between business units go to **each unit's own endpoints**, each with its side of it:
+  `settlement.recorded` (`settlementNumber`, `kind` PAYMENT|NETTING, `side` payer|payee, `businessUnit`, `counterpartyUnit`, `amount`,
+  `currency`, `settledOn`, `reference`), `claim.raised` / `claim.decided` (`claimNumber`, `side` sender|receiver, `transferNumber`,
+  `fromUnit`, `toUnit`, `isReturn`, `value`, `status`; raised adds `lines`, decided adds `lossBorneBy`), `period.closed`
+  (`businessUnit`, `closedThrough`, `stockValue`) and `period.reopened` (`businessUnit`, `reopened`, `closedThrough` — the close still
+  standing, or null — and `reason`). `transfer.shipped` / `transfer.received` of a return carry `returnOf` (the original transfer).
 * **SSRF guard** (`ssrf.ts`, `delivery-http.ts`): https only, no credentials in the URL, no private/loopback/link-local/reserved
   addresses — checked when the endpoint is saved AND on every address the host name resolves to at connect time (DNS rebinding),
   no redirects, 2 KB of response read. `WEBHOOK_ALLOW_PRIVATE_NETWORKS=true` relaxes this for local development only.

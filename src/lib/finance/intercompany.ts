@@ -6,6 +6,7 @@ import { diliLocalToUtc, isDateKey, parseDateOnly, toDiliDateKey } from "../date
 import { getDb, type Tx } from "../db";
 import { auditAs, DomainError, requireBusinessUnit, requireCan, type Actor } from "../domain";
 import { nextNumber } from "../numbering";
+import { enqueueEvent } from "../outbox";
 
 /**
  * What the units of the group owe each other, read from their own books.
@@ -83,9 +84,14 @@ export interface StatementRow {
   net: Prisma.Decimal;
 }
 
+/** Most entries one statement lists; past this the closing balance is still exact, and the reader narrows the dates. */
+export const STATEMENT_MAX_ROWS = 2000;
+
 export interface Statement {
   opening: { receivable: Prisma.Decimal; payable: Prisma.Decimal; net: Prisma.Decimal };
   rows: StatementRow[];
+  /** More entries in the period than STATEMENT_MAX_ROWS: only the first are listed. */
+  truncated: boolean;
   closing: { receivable: Prisma.Decimal; payable: Prisma.Decimal; net: Prisma.Decimal };
 }
 
@@ -101,7 +107,12 @@ interface StatementDbRow {
 }
 
 /** Account statement of one unit with one counterparty, between two dates (inclusive, as date keys YYYY-MM-DD). */
-export async function interUnitStatement(unitId: string, counterpartyId: string, period: { fromKey: string; toKey: string }): Promise<Statement> {
+export async function interUnitStatement(
+  unitId: string,
+  counterpartyId: string,
+  period: { fromKey: string; toKey: string },
+  maxRows: number = STATEMENT_MAX_ROWS,
+): Promise<Statement> {
   const db = getDb();
   const codes = await accountCodes(db);
   const from = parseDateOnly(period.fromKey);
@@ -120,7 +131,10 @@ export async function interUnitStatement(unitId: string, counterpartyId: string,
      WHERE e."businessUnitId" = ${unitId}::uuid AND e."counterpartyUnitId" = ${counterpartyId}::uuid
        AND e."entryDate" >= ${from}::date AND e."entryDate" <= ${to}::date
      GROUP BY e."id"
-     ORDER BY e."entryDate", e."createdAt", e."entryNumber"`;
+     ORDER BY e."entryDate", e."createdAt", e."entryNumber"
+     LIMIT ${maxRows + 1}`;
+  const truncated = rows.length > maxRows;
+  if (truncated) rows.length = maxRows;
 
   const openingReceivable = new Prisma.Decimal(sums[0]?.receivable ?? 0);
   const openingPayable = new Prisma.Decimal(sums[0]?.payable ?? 0);
@@ -139,9 +153,20 @@ export async function interUnitStatement(unitId: string, counterpartyId: string,
       description: row.description, receivable: r, payable: p, net: receivable.sub(payable),
     });
   }
+  if (truncated) {
+    // The listed rows stop early: the closing balance comes from all entries up to the end of the period.
+    const through = await db.$queryRaw<{ receivable: Prisma.Decimal | null; payable: Prisma.Decimal | null }[]>`
+      SELECT sum(CASE WHEN l."accountCode" = ${codes.receivable} THEN l."debit" - l."credit" ELSE 0 END) AS receivable,
+             sum(CASE WHEN l."accountCode" = ${codes.payable} THEN l."credit" - l."debit" ELSE 0 END) AS payable
+        FROM "journal_entries" e JOIN "journal_lines" l ON l."journalEntryId" = e."id"
+       WHERE e."businessUnitId" = ${unitId}::uuid AND e."counterpartyUnitId" = ${counterpartyId}::uuid AND e."entryDate" <= ${to}::date`;
+    receivable = new Prisma.Decimal(through[0]?.receivable ?? 0);
+    payable = new Prisma.Decimal(through[0]?.payable ?? 0);
+  }
   return {
     opening: { receivable: openingReceivable, payable: openingPayable, net: openingReceivable.sub(openingPayable) },
     rows: out,
+    truncated,
     closing: { receivable, payable, net: receivable.sub(payable) },
   };
 }
@@ -263,6 +288,23 @@ export async function recordSettlement(actor: Actor, input: SettlementInput): Pr
           ],
         });
       }
+    }
+
+    // Each unit's own systems hear of their side of it (webhook endpoints belong to one unit).
+    for (const [unit, side, other] of [[payer, "payer", payee], [payee, "payee", payer]] as const) {
+      await enqueueEvent(tx, {
+        aggregateType: "InterUnitSettlement",
+        aggregateId: settlement.id,
+        eventType: "settlement.recorded",
+        dedupeKey: `settlement.recorded:${settlement.id}:${unit.id}`,
+        businessUnitId: unit.id,
+        correlationId: settlement.settlementNumber,
+        payload: {
+          settlementNumber: settlement.settlementNumber, kind: input.kind, side, businessUnit: unit.code, counterpartyUnit: other.code,
+          payerUnit: payer.code, payeeUnit: payee.code, amount: amount.toFixed(2), currency: payer.currency, settledOn: dateKey,
+          reference: input.reference?.trim() || null,
+        },
+      });
     }
 
     await auditAs(tx, actor, {

@@ -56,10 +56,11 @@ async function lockTransfer(tx: Tx, id: string) {
     include: {
       lines: {
         orderBy: { lineNo: "asc" },
-        include: { sku: true, toSku: true, returnOfLine: { select: { transferId: true, skuId: true, batchId: true, fromBinId: true } } },
+        include: { sku: true, toSku: true, returnOfLine: { select: { id: true, transferId: true, skuId: true, batchId: true, fromBinId: true, qtyShipped: true, lineValue: true } } },
       },
       fromWarehouse: { select: { id: true, code: true } },
       toWarehouse: { select: { id: true, code: true } },
+      returnOf: { select: { transferNumber: true } },
       fromBusinessUnit: { select: { code: true } },
       toBusinessUnit: { select: { code: true } },
     },
@@ -240,6 +241,23 @@ async function returnParts(
   return parts;
 }
 
+/**
+ * What returning `qty` more of a line is worth: its exact share of the original line's value, counted from the units
+ * already sent back. Returns take the received units from the front, a claim the missing ones from the back, so a full
+ * return and a claim together come to exactly what was booked (a 4-decimal unit price alone would leave cents behind).
+ */
+async function returnShare(
+  tx: Tx,
+  line: { unitPrice: Prisma.Decimal | null; returnOfLine: { id: string; qtyShipped: Prisma.Decimal; lineValue: Prisma.Decimal | null } | null },
+  qty: Prisma.Decimal,
+): Promise<Prisma.Decimal> {
+  const origin = line.returnOfLine;
+  if (!origin?.lineValue || origin.qtyShipped.lte(0)) return line.unitPrice!.mul(qty).toDecimalPlaces(2);
+  const sent = await tx.stockTransferLine.aggregate({ where: { returnOfLineId: origin.id }, _sum: { qtyShipped: true } });
+  const before = sent._sum.qtyShipped ?? new Prisma.Decimal(0);
+  return shareOf(origin.lineValue, origin.qtyShipped, before, before.add(qty));
+}
+
 /** What a returned line cost the seller when it was sold: the original shipment's ledger row for that line. */
 async function originalCost(
   tx: Tx,
@@ -316,7 +334,7 @@ export async function shipTransfer(actor: Actor, id: string): Promise<{ transfer
         // lot, the condition and the original line (so it can be received, valued and counted against what came in).
         const priced = isReturn
           ? {
-              lineValue: line.unitPrice!.mul(qty).toDecimalPlaces(2), unitPrice: line.unitPrice!,
+              lineValue: await returnShare(tx, line, qty), unitPrice: line.unitPrice!,
               toSkuId: line.toSkuId, toBatchId: line.toBatchId, stockStatus: line.stockStatus, returnOfLineId: line.returnOfLineId,
             }
           : interUnit
@@ -393,6 +411,7 @@ export async function shipTransfer(actor: Actor, id: string): Promise<{ transfer
       payload: {
         transferNumber: transfer.transferNumber, kind: transfer.kind, from: transfer.fromWarehouse.code, to: transfer.toWarehouse.code,
         ...(interUnit ? { fromUnit: transfer.fromBusinessUnit.code, toUnit: transfer.toBusinessUnit.code, markupPercent: transfer.markupPercent.toString(), value: saleTotal.toFixed(2) } : {}),
+        ...(transfer.returnOf ? { returnOf: transfer.returnOf.transferNumber } : {}),
         shippedAt: now.toISOString(), lines: shipped,
       },
     });
@@ -548,7 +567,10 @@ export async function receiveTransfer(actor: Actor, id: string, receipts: Transf
       dedupeKey: `transfer.received:${transfer.id}:${after.reduce((s, l) => s.add(l.qtyReceived), new Prisma.Decimal(0)).toString()}`,
       warehouseId: transfer.toWarehouseId,
       correlationId: transfer.transferNumber,
-      payload: { transferNumber: transfer.transferNumber, status, receivedAt: now.toISOString(), lines: arrived },
+      payload: {
+        transferNumber: transfer.transferNumber, status, receivedAt: now.toISOString(), lines: arrived,
+        ...(transfer.returnOf ? { returnOf: transfer.returnOf.transferNumber } : {}),
+      },
     });
     await auditAs(tx, actor, {
       action: "transfer.receive", entityType: "StockTransfer", entityId: id, warehouseId: transfer.toWarehouseId,
@@ -810,7 +832,7 @@ export async function closeTransferShort(actor: Actor, id: string, notes: string
 
     const interUnit = transfer.kind === "INTER_UNIT";
     const now = new Date();
-    const missing: { lineId: string; sku: string; qty: Prisma.Decimal; value: Prisma.Decimal }[] = [];
+    const missing: { lineId: string; sku: string; toSku: string | null; qty: Prisma.Decimal; value: Prisma.Decimal }[] = [];
     for (const line of transfer.lines) {
       const done = line.qtyReceived.add(line.qtyMissing);
       const qty = line.qtyShipped.sub(done);
@@ -822,7 +844,7 @@ export async function closeTransferShort(actor: Actor, id: string, notes: string
             where: { referenceType: "STOCK_TRANSFER", referenceId: transfer.id, movementType: "TRANSFER_OUT", skuId: line.skuId, batchId: line.batchId, binId: line.fromBinId },
             select: { valueChange: true },
           }))?.valueChange?.abs() ?? new Prisma.Decimal(0));
-      missing.push({ lineId: line.id, sku: line.sku.code, qty, value: shareOf(total, line.qtyShipped, done, line.qtyShipped) });
+      missing.push({ lineId: line.id, sku: line.sku.code, toSku: line.toSku?.code ?? null, qty, value: shareOf(total, line.qtyShipped, done, line.qtyShipped) });
     }
     if (missing.length === 0) throw new DomainError("transferNothingMissing");
 
@@ -863,6 +885,18 @@ export async function closeTransferShort(actor: Actor, id: string, notes: string
         missing: missing.map((m) => ({ sku: m.sku, qty: m.qty.toString() })),
       },
     });
+    if (interUnit) {
+      await claimEvent(tx, "claim.raised", claim.id, {
+        transfer: {
+          transferNumber: transfer.transferNumber, fromWarehouseId: transfer.fromWarehouseId, toWarehouseId: transfer.toWarehouseId,
+          fromUnitId: transfer.fromBusinessUnitId, toUnitId: transfer.toBusinessUnitId, fromUnit: transfer.fromBusinessUnit.code, toUnit: transfer.toBusinessUnit.code, isReturn: !!transfer.returnOfId,
+        },
+        payload: {
+          claimNumber: claim.claimNumber, status, value: value.toFixed(2), raisedAt: now.toISOString(),
+          lines: missing.map((m) => ({ sku: m.sku, ...(m.toSku ? { toSku: m.toSku } : {}), qty: m.qty.toString(), value: m.value.toFixed(2) })),
+        },
+      });
+    }
     await auditAs(tx, actor, {
       action: "transfer.closeShort", entityType: "StockTransfer", entityId: id, warehouseId: transfer.toWarehouseId,
       before: { status: transfer.status },
@@ -870,6 +904,28 @@ export async function closeTransferShort(actor: Actor, id: string, notes: string
     });
     return { claimId: claim.id, claimNumber: claim.claimNumber, status };
   });
+}
+
+/** A claim event, once for each unit of the transfer: each unit's own systems hear of it. */
+async function claimEvent(
+  tx: Tx,
+  eventType: "claim.raised" | "claim.decided",
+  claimId: string,
+  input: {
+    transfer: {
+      transferNumber: string; fromWarehouseId: string; toWarehouseId: string; fromUnitId: string; toUnitId: string; fromUnit: string; toUnit: string; isReturn: boolean;
+    };
+    payload: Record<string, unknown>;
+  },
+): Promise<void> {
+  const t = input.transfer;
+  for (const [warehouseId, side] of [[t.fromWarehouseId, "sender"], [t.toWarehouseId, "receiver"]] as const) {
+    await enqueueEvent(tx, {
+      aggregateType: "TransferClaim", aggregateId: claimId, eventType, dedupeKey: `${eventType}:${claimId}:${side}`, warehouseId,
+      correlationId: t.transferNumber,
+      payload: { ...input.payload, side, transferNumber: t.transferNumber, fromUnit: t.fromUnit, toUnit: t.toUnit, isReturn: t.isReturn },
+    });
+  }
 }
 
 /**
@@ -900,6 +956,8 @@ export async function decideTransferClaim(actor: Actor, claimId: string, accept:
     const t = claim.transfer;
     requireWarehouse(actor, t.fromWarehouseId);
     if (claim.status !== "OPEN" || t.kind !== "INTER_UNIT") throw new DomainError("invalidState");
+    // Separation of duties: who raised the claim does not decide it (a super admin may, and the audit trail shows it).
+    if (claim.raisedById === actor.id && actor.role !== "SUPER_ADMIN") throw new DomainError("claimOwnDecision");
 
     const now = new Date();
     const from = { warehouseId: t.fromWarehouseId, warehouseCode: t.fromWarehouse.code, unitId: t.fromBusinessUnitId, unit: t.fromBusinessUnit.code };
@@ -934,6 +992,13 @@ export async function decideTransferClaim(actor: Actor, claimId: string, accept:
 
     const status = accept ? "ACCEPTED" : "REJECTED";
     await tx.transferClaim.update({ where: { id: claim.id }, data: { status, decidedById: actor.id, decidedAt: now, decisionNotes: notes?.trim() || null } });
+    await claimEvent(tx, "claim.decided", claim.id, {
+      transfer: {
+        transferNumber: t.transferNumber, fromWarehouseId: t.fromWarehouseId, toWarehouseId: t.toWarehouseId,
+        fromUnitId: t.fromBusinessUnitId, toUnitId: t.toBusinessUnitId, fromUnit: from.unit, toUnit: to.unit, isReturn: !!t.returnOfId,
+      },
+      payload: { claimNumber: claim.claimNumber, status, value: claim.value.toFixed(2), decidedAt: now.toISOString(), lossBorneBy: bearer.unit },
+    });
     await auditAs(tx, actor, {
       action: accept ? "transfer.claim.accept" : "transfer.claim.reject", entityType: "TransferClaim", entityId: claim.id, warehouseId: t.fromWarehouseId,
       before: { status: "OPEN" }, after: { status, claim: claim.claimNumber, transfer: t.transferNumber, value: claim.value.toFixed(2), bearer: bearer.unit },

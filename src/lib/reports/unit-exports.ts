@@ -28,7 +28,7 @@ export const REPORT_PERMISSION: Record<ReportType, Permission> = {
 export const PERIOD_REPORTS: readonly ReportType[] = ["movements", "journals"];
 
 /** Most rows in one sheet: past this, the reader is asked for a shorter period. */
-export const MAX_EXPORT_ROWS = 100_000;
+export const MAX_EXPORT_ROWS = 50_000;
 
 export interface ReportScope {
   unitIds: string[];

@@ -73,6 +73,8 @@ async function openInWarehouse(tx: Tx, warehouseId: string): Promise<number> {
     () => tx.goodsReceipt.count({ where: { warehouseId, status: { in: [...OPEN.grn] } } }),
     () => tx.salesOrder.count({ where: { warehouseId, status: { in: [...OPEN.so] } } }),
     () => tx.stockTransfer.count({ where: { OR: [{ fromWarehouseId: warehouseId }, { toWarehouseId: warehouseId }], status: { in: [...OPEN.transfer] } } }),
+    // A claim still to be decided books into the units of its transfer: the warehouse may not change unit under it.
+    () => tx.transferClaim.count({ where: { status: "OPEN", transfer: { OR: [{ fromWarehouseId: warehouseId }, { toWarehouseId: warehouseId }] } } }),
     () => tx.stockCount.count({ where: { warehouseId, status: { in: [...OPEN.count] } } }),
     () => tx.purchaseRequisition.count({ where: { warehouseId, status: { in: [...OPEN.requisition] } } }),
     () => tx.rma.count({ where: { warehouseId, status: { in: [...OPEN.rma] } } }),

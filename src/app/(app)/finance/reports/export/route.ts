@@ -14,6 +14,13 @@ import { buildXlsx, XLSX_CONTENT_TYPE } from "@/lib/xlsx";
 /** Exports read live books: never cached or prefetched. */
 export const dynamic = "force-dynamic";
 
+/**
+ * Exports building at once in this server process. A big workbook takes tens of MB while it is built; two at a time
+ * keeps a burst of downloads from exhausting the memory.
+ */
+const MAX_CONCURRENT_EXPORTS = 2;
+let running = 0;
+
 /** Longest period one export may span. */
 const MAX_PERIOD_DAYS = 366;
 
@@ -58,6 +65,25 @@ export async function GET(request: NextRequest): Promise<Response> {
   const warehouseIds = warehouses.available.filter((w) => warehouses.ids.includes(w.id) && unitIds.includes(w.businessUnitId)).map((w) => w.id);
   if (unitIds.length === 0) return plain(403, "Forbidden");
 
+  if (running >= MAX_CONCURRENT_EXPORTS) {
+    return new Response("Other exports are being built: try again in a moment.", {
+      status: 429, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "10" },
+    });
+  }
+  running++;
+  try {
+    return await exportWorkbook(actor, report, { unitIds, warehouseIds, fromKey, toKey, today, unitLabel: units.current?.code ?? "group" });
+  } finally {
+    running--;
+  }
+}
+
+async function exportWorkbook(
+  actor: Awaited<ReturnType<typeof currentActor>>,
+  report: ReportType,
+  scope: { unitIds: string[]; warehouseIds: string[]; fromKey: string; toKey: string; today: string; unitLabel: string },
+): Promise<Response> {
+  const { unitIds, warehouseIds, fromKey, toKey, today, unitLabel } = scope;
   let sheets;
   try {
     sheets = await buildReport(report, { unitIds, warehouseIds, fromKey, toKey });
@@ -75,9 +101,10 @@ export async function GET(request: NextRequest): Promise<Response> {
     }),
   );
 
-  const unitLabel = units.current?.code ?? "group";
   const suffix = PERIOD_REPORTS.includes(report) ? `${fromKey}_${toKey}` : today;
-  return new Response(new Uint8Array(buildXlsx(sheets)), {
+  const file = buildXlsx(sheets);
+  // A view of the workbook's own bytes, not a copy: a big export is held in memory once.
+  return new Response(new Uint8Array(file.buffer as ArrayBuffer, file.byteOffset, file.length), {
     headers: {
       "Content-Type": XLSX_CONTENT_TYPE,
       "Content-Disposition": `attachment; filename="${report}-${unitLabel}-${suffix}.xlsx"`,

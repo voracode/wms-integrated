@@ -136,7 +136,8 @@
     "businessUnits": "Unidade negósiu",
     "interUnitBalances": "Saldu entre unidade",
     "periodClose": "Taka livru fulan nian",
-    "unitReports": "Relatóriu unidade"
+    "unitReports": "Relatóriu unidade",
+    "financeOverview": "Vizaun finansa"
   },
   "auth": {
     "signInTitle": "Tama ba WMS",
@@ -643,7 +644,8 @@
     "listingDuplicateRow": "Liña {n}: {sku} mosu liu dala ida.",
     "listingSkuUnknown": "Liña {n}: laiha SKU {sku} iha unidade ne'e.",
     "listingExternalTaken": "Liña {n}: {sku} liga ona ba SKU seluk.",
-    "exportTooLarge": "Liu liña {n}: hili períodu badak liu ka armazén menus."
+    "exportTooLarge": "Liu liña {n}: hili períodu badak liu ka armazén menus.",
+    "claimOwnDecision": "Ita mak hatama reklamasaun ida-ne'e, entaun ema seluk iha unidade haruka-na'in tenke deside."
   },
   "search": {
     "label": "Buka jerál",
@@ -1595,7 +1597,8 @@
       "returnable": "To'o {qty} husi {received} ne'ebé simu",
       "returnPrice": "folin {price}",
       "returnQty": "Kuantidade",
-      "returnCondition": "Kondisaun"
+      "returnCondition": "Kondisaun",
+      "claimOwnHint": "Ita mak hatama reklamasaun ida-ne'e: aprovadór seluk husi unidade haruka-na'in mak deside."
     },
     "counts": {
       "title": "Kontajen siklu",
@@ -2583,7 +2586,12 @@
       "rmaCompleted": "Fila fali inspesiona ona no sasán nia destinu desidi ona",
       "requisitionApproved": "Rekizisaun sosa aprova ona no prontu ba ERP",
       "stockAtpChanged": "Kuantidade ATP husi SKU ida troka ba kanál faan",
-      "integrationPing": "Eventu teste haruka husi Sentru integrasaun"
+      "integrationPing": "Eventu teste haruka husi Sentru integrasaun",
+      "settlementRecorded": "Rejista ona pagamentu ka kompensasaun entre unidade negósiu rua (unidade ida-idak simu ninia parte)",
+      "claimRaised": "Sasán husi transferénsia entre unidade deklara lakon no hatama reklamasaun",
+      "claimDecided": "Unidade haruka-na'in simu ka rejeita reklamasaun ba sasán lakon",
+      "periodClosed": "Unidade negósiu ida taka fulan ida husi ninia livru",
+      "periodReopened": "Unidade negósiu ida loke fali ninia fulan ikus ne'ebé taka ona"
     },
     "keys": {
       "title": "Xave API",
@@ -3583,7 +3591,8 @@
       "settledOn": "Data",
       "reference": "Referénsia",
       "referenceHint": "Númeru transferénsia banku ka seluk.",
-      "notes": "Nota"
+      "notes": "Nota",
+      "statementTruncated": "Hatudu de'it lansamentu {n} dahuluk: hili períodu badak liu atu haree sira seluk. Saldu finál konta lansamentu hotu."
     },
     "periods": {
       "title": "Taka livru fulan nian",
@@ -3605,6 +3614,29 @@
       "month": "Fulan",
       "notes": "Nota",
       "historyTitle": "Istória"
+    },
+    "overview": {
+      "title": "Vizaun finansa",
+      "description": "Fulan ba fulan: saida mak unidade sira tusan ba malu no valór stock nian.",
+      "range": "Períodu ne'ebé hatudu",
+      "months": "fulan {n}",
+      "emptyTitle": "Seidauk hili unidade negósiu",
+      "emptyDescription": "Hili unidade ida ka liu iha hili-unidade atu haree sira-nia númeru.",
+      "stockNow": "Valór stock ohin",
+      "stockNowHint": "Unidade hotu ne'ebé hili, ho kustu ohin nian",
+      "owedNow": "Tusan entre unidade",
+      "owedNowHint": "Totál saida mak unidade ne'ebé hili ida-idak sei simu (líkidu) husi seluk; unidade ne'ebé tusan, tusan {owes}. Iha grupu tomak, rua ne'e hanesan.",
+      "closedLast": "Taka ona ba {month}",
+      "closedLastHint": "Unidade ne'ebé taka ona livru fulan kotuk nian",
+      "netTitle": "Pozisaun líkidu ho unidade seluk",
+      "netHint": "Atu simu − atu selu entre kompañia iha fulan nia rohan. Leten zero: unidade seluk tusan ba unidade ne'e; okos: unidade ne'e mak tusan.",
+      "stockTitle": "Valór stock iha fulan nia rohan",
+      "stockHint": "Númeru ne'ebé fixa iha taka fulan; fulan agora hatudu valór ohin nian. Fulan ne'ebé seidauk taka sei mamuk.",
+      "tableTitle": "Kada fulan",
+      "month": "Fulan",
+      "live": "agora",
+      "netShort": "Líkidu",
+      "footnote": "Montante iha USD husi diáriu unidade ida-idak nian. Fulan ne'ebé loke fali no taka tan hatudu ninia valór taka foun."
     }
   }
 }

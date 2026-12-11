@@ -1,4 +1,5 @@
 import {
+  ChartLine,
   ArrowLeftRight, Barcode, Boxes, CalendarClock, ChartColumn, ClipboardCheck, ClipboardList, Coins, Factory,
   Forklift, History, KeyRound, Layers, LayoutDashboard, LayoutGrid, ListChecks, Network, Package, PackageCheck,
   RefreshCw, ScanLine, ScrollText, Send, Settings, ShoppingCart, Store, Truck, Undo2, UserCog, Users, Warehouse,
@@ -44,6 +45,7 @@ export const NAV_ICONS: Record<NavIconName, LucideIcon> = {
   interUnit: Handshake,
   periods: CalendarCheck,
   reports: FileSpreadsheet,
+  financeOverview: ChartLine,
   audit: History,
   settings: Settings,
 };

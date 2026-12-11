@@ -136,7 +136,8 @@
     "businessUnits": "Unit usaha",
     "interUnitBalances": "Saldo antar unit",
     "periodClose": "Tutup buku bulanan",
-    "unitReports": "Laporan unit"
+    "unitReports": "Laporan unit",
+    "financeOverview": "Ikhtisar keuangan"
   },
   "auth": {
     "signInTitle": "Masuk ke WMS",
@@ -643,7 +644,8 @@
     "listingDuplicateRow": "Baris {n}: {sku} muncul lebih dari sekali.",
     "listingSkuUnknown": "Baris {n}: tidak ada SKU {sku} di unit ini.",
     "listingExternalTaken": "Baris {n}: {sku} sudah terhubung ke SKU lain.",
-    "exportTooLarge": "Lebih dari {n} baris: pilih periode yang lebih pendek atau gudang yang lebih sedikit."
+    "exportTooLarge": "Lebih dari {n} baris: pilih periode yang lebih pendek atau gudang yang lebih sedikit.",
+    "claimOwnDecision": "Anda yang mengajukan klaim ini, jadi orang lain di unit pengirim yang harus memutuskannya."
   },
   "search": {
     "label": "Pencarian global",
@@ -1595,7 +1597,8 @@
       "returnable": "Maksimal {qty} dari {received} yang diterima",
       "returnPrice": "harga {price}",
       "returnQty": "Jumlah",
-      "returnCondition": "Kondisi"
+      "returnCondition": "Kondisi",
+      "claimOwnHint": "Anda yang mengajukan klaim ini: penyetuju lain di unit pengirim yang memutuskannya."
     },
     "counts": {
       "title": "Cycle count",
@@ -2583,7 +2586,12 @@
       "rmaCompleted": "Retur diperiksa dan barangnya sudah ditentukan nasibnya",
       "requisitionApproved": "Permintaan pembelian disetujui dan siap untuk ERP",
       "stockAtpChanged": "Jumlah yang dapat dijanjikan (ATP) suatu SKU berubah untuk kanal penjualan",
-      "integrationPing": "Peristiwa uji yang dikirim dari Hub integrasi"
+      "integrationPing": "Peristiwa uji yang dikirim dari Hub integrasi",
+      "settlementRecorded": "Pembayaran atau saling hapus antara dua unit bisnis dicatat (setiap unit menerima sisinya)",
+      "claimRaised": "Barang transfer antarunit dinyatakan hilang dan klaim diajukan",
+      "claimDecided": "Klaim barang hilang diterima atau ditolak oleh unit pengirim",
+      "periodClosed": "Sebuah unit bisnis menutup buku satu bulan",
+      "periodReopened": "Sebuah unit bisnis membuka kembali bulan terakhir yang ditutup"
     },
     "keys": {
       "title": "Kunci API",
@@ -3583,7 +3591,8 @@
       "settledOn": "Tanggal",
       "reference": "Referensi",
       "referenceHint": "Nomor transfer bank atau sejenisnya.",
-      "notes": "Catatan"
+      "notes": "Catatan",
+      "statementTruncated": "Hanya {n} entri pertama yang ditampilkan: pilih periode lebih pendek untuk melihat sisanya. Saldo akhir menghitung semua entri."
     },
     "periods": {
       "title": "Tutup buku bulanan",
@@ -3605,6 +3614,29 @@
       "month": "Bulan",
       "notes": "Catatan",
       "historyTitle": "Riwayat"
+    },
+    "overview": {
+      "title": "Ikhtisar keuangan",
+      "description": "Per bulan: utang-piutang antarunit dan nilai stok masing-masing unit.",
+      "range": "Periode yang ditampilkan",
+      "months": "{n} bulan",
+      "emptyTitle": "Belum ada unit bisnis yang dipilih",
+      "emptyDescription": "Pilih satu atau beberapa unit di pemilih unit untuk melihat angkanya.",
+      "stockNow": "Nilai stok saat ini",
+      "stockNowHint": "Semua unit terpilih, pada biaya hari ini",
+      "owedNow": "Piutang antarunit",
+      "owedNowHint": "Jumlah piutang neto tiap unit terpilih dari unit lain; unit yang berutang berutang {owes}. Untuk seluruh grup keduanya sama.",
+      "closedLast": "Tutup buku {month}",
+      "closedLastHint": "Unit yang sudah menutup buku bulan lalu",
+      "netTitle": "Posisi neto dengan unit lain",
+      "netHint": "Piutang − utang antarperusahaan di akhir bulan. Di atas nol: unit lain berutang ke unit ini; di bawah nol: unit ini yang berutang.",
+      "stockTitle": "Nilai stok akhir bulan",
+      "stockHint": "Angka yang dikunci saat tutup buku; bulan berjalan menampilkan nilai hari ini. Bulan yang belum ditutup dibiarkan kosong.",
+      "tableTitle": "Per bulan",
+      "month": "Bulan",
+      "live": "berjalan",
+      "netShort": "Neto",
+      "footnote": "Nilai dalam USD dari jurnal masing-masing unit. Bulan yang dibuka lagi lalu ditutup ulang menampilkan angka penutupan barunya."
     }
   }
 }
