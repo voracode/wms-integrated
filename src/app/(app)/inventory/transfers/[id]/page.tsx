@@ -1,15 +1,18 @@
-import { ArrowRight, Ban, Check, PackageCheck, Send, Truck } from "lucide-react";
+import { ArrowRight, Ban, Building2, Check, PackageCheck, Printer, Send, Truck } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ActionForm, Field } from "@/components/forms/action-form";
 import { Notice } from "@/components/layout/notice";
 import { PageHeader } from "@/components/layout/page-header";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatUnitCost, formatUSD } from "@/lib/currency";
 import { formatDateTime } from "@/lib/datetime";
 import { getDb } from "@/lib/db";
 import { formatQuantity } from "@/lib/format";
@@ -38,6 +41,8 @@ export default async function TransferPage({ params, searchParams }: Props) {
     include: {
       fromWarehouse: { select: { code: true, name: true } },
       toWarehouse: { select: { code: true, name: true } },
+      fromBusinessUnit: { select: { code: true, name: true } },
+      toBusinessUnit: { select: { code: true, name: true } },
       createdBy: { select: { name: true } },
       approvedBy: { select: { name: true } },
       lines: {
@@ -59,16 +64,21 @@ export default async function TransferPage({ params, searchParams }: Props) {
   const requested = transfer.lines.reduce((s, l) => s + l.qtyRequested.toNumber(), 0);
   const shipped = transfer.lines.reduce((s, l) => s + l.qtyShipped.toNumber(), 0);
   const received = transfer.lines.reduce((s, l) => s + l.qtyReceived.toNumber(), 0);
+  const interUnit = transfer.kind === "INTER_UNIT";
+  const value = transfer.lines.reduce((s, l) => s + (l.lineValue?.toNumber() ?? 0), 0);
+  const priced = interUnit && transfer.lines.some((l) => l.lineValue);
 
   // Where each arriving line would best go: the same engine that suggests putaway bins.
   const receiving = (status === "IN_TRANSIT" || status === "PARTIALLY_RECEIVED") && atDestination;
   const suggestions = new Map<string, string>();
   if (receiving) {
     const pending = transfer.lines.filter((l) => l.qtyShipped.gt(l.qtyReceived));
-    const context = await loadPutawayContext(db, transfer.toWarehouseId, pending.map((l) => l.skuId));
+    // Inter-unit lines arrive as the receiving unit's SKU.
+    const target = (l: (typeof pending)[number]) => l.toSkuId ?? l.skuId;
+    const context = await loadPutawayContext(db, transfer.toWarehouseId, pending.map(target));
     const binCodes = new Map(context.bins.map((b) => [b.id, b.code]));
     for (const line of pending) {
-      const [first] = planPutaway(context, line.skuId, line.qtyShipped.sub(line.qtyReceived).toNumber(), "AVAILABLE");
+      const [first] = planPutaway(context, target(line), line.qtyShipped.sub(line.qtyReceived).toNumber(), "AVAILABLE");
       const code = first?.recommendation.binId ? binCodes.get(first.recommendation.binId) : undefined;
       if (code) suggestions.set(line.id, code);
     }
@@ -89,16 +99,30 @@ export default async function TransferPage({ params, searchParams }: Props) {
       <PageHeader
         title={<span className="font-mono">{transfer.transferNumber}</span>}
         description={
-          <span className="inline-flex items-center gap-2">
-            {transfer.fromWarehouse.name}
+          <span className="inline-flex flex-wrap items-center gap-2">
+            {interUnit ? `${transfer.fromBusinessUnit.name} · ${transfer.fromWarehouse.name}` : transfer.fromWarehouse.name}
             <ArrowRight className="size-4" aria-hidden />
-            {transfer.toWarehouse.name}
+            {interUnit ? `${transfer.toBusinessUnit.name} · ${transfer.toWarehouse.name}` : transfer.toWarehouse.name}
+            {interUnit && (
+              <Badge variant="outline" className="gap-1">
+                <Building2 className="size-3" aria-hidden />
+                {t("kinds.INTER_UNIT")}
+              </Badge>
+            )}
           </span>
         }
         back={{ href: "/inventory/transfers", label: t("title") }}
         actions={
           <>
             <StatusBadge status={status} className="h-8 px-3 text-sm" />
+            {status !== "DRAFT" && status !== "CANCELLED" && (
+              <Button asChild variant="outline">
+                <Link href={`/inventory/transfers/${transfer.id}/print`} target="_blank">
+                  <Printer aria-hidden />
+                  {t("print")}
+                </Link>
+              </Button>
+            )}
             {status === "DRAFT" && atSource && form(requestTransferAction, t("request"), <Send aria-hidden />, "default")}
             {status === "REQUESTED" && atSource && canApprove && form(approveTransferAction, t("approve"), <Check aria-hidden />, "default")}
             {status === "APPROVED" && atSource && form(shipTransferAction, t("ship"), <Truck aria-hidden />, "default")}
@@ -114,6 +138,12 @@ export default async function TransferPage({ params, searchParams }: Props) {
           [t("approvedBy"), transfer.approvedBy?.name ?? "—"],
           [t("shippedAt"), transfer.shippedAt ? formatDateTime(transfer.shippedAt, locale) : "—"],
           [t("receivedAt"), transfer.receivedAt ? formatDateTime(transfer.receivedAt, locale) : "—"],
+          ...(interUnit
+            ? [
+                [t("markup"), `${transfer.markupPercent.toString()}%`],
+                [t("transferValue"), priced ? formatUSD(value) : t("pricedWhenShipped")],
+              ]
+            : []),
         ].map(([label, value]) => (
           <div key={label}>
             <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -142,6 +172,8 @@ export default async function TransferPage({ params, searchParams }: Props) {
               <TableHead className="text-right">{t("columns.shipped")}</TableHead>
               <TableHead className="text-right">{t("columns.received")}</TableHead>
               <TableHead>{t("columns.toBin")}</TableHead>
+              {priced && <TableHead className="text-right">{t("columns.unitPrice")}</TableHead>}
+              {priced && <TableHead className="text-right">{t("columns.value")}</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -157,6 +189,8 @@ export default async function TransferPage({ params, searchParams }: Props) {
                 <TableCell className="tabular text-right">{line.qtyShipped.isZero() ? "—" : fmt(line.qtyShipped)}</TableCell>
                 <TableCell className="tabular text-right">{line.qtyReceived.isZero() ? "—" : fmt(line.qtyReceived)}</TableCell>
                 <TableCell className="font-mono text-xs">{line.toBin?.code ?? "—"}</TableCell>
+                {priced && <TableCell className="tabular text-right">{line.unitPrice ? formatUnitCost(line.unitPrice) : "—"}</TableCell>}
+                {priced && <TableCell className="tabular text-right">{line.lineValue ? formatUSD(line.lineValue) : "—"}</TableCell>}
               </TableRow>
             ))}
           </TableBody>
@@ -167,6 +201,8 @@ export default async function TransferPage({ params, searchParams }: Props) {
               <TableCell className="tabular text-right font-medium">{shipped > 0 ? formatQuantity(shipped, locale) : "—"}</TableCell>
               <TableCell className="tabular text-right font-medium">{received > 0 ? formatQuantity(received, locale) : "—"}</TableCell>
               <TableCell />
+              {priced && <TableCell />}
+              {priced && <TableCell className="tabular text-right font-medium">{formatUSD(value)}</TableCell>}
             </TableRow>
           </TableFooter>
         </Table>

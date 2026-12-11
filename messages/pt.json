@@ -608,7 +608,8 @@
     "businessUnitDuplicate": "Já existe uma unidade de negócio com este código.",
     "businessUnitAccentInvalid": "A cor de destaque deve ter a forma #RRGGBB.",
     "businessUnitCurrencyInvalid": "A moeda deve ser um código de três letras como USD.",
-    "businessUnitDefaultInactive": "A unidade de negócio predefinida não pode ser desativada."
+    "businessUnitDefaultInactive": "A unidade de negócio predefinida não pode ser desativada.",
+    "interUnitSkuMissing": "{sku} não existe em {unit}. Crie um SKU com o mesmo código em {unit} antes de o enviar para lá."
   },
   "search": {
     "label": "Pesquisa global",
@@ -1386,7 +1387,9 @@
         "toBin": "Para a localização",
         "requested": "Pedido",
         "shipped": "Expedido",
-        "received": "Recebido"
+        "received": "Recebido",
+        "unitPrice": "Preço unitário",
+        "value": "Valor"
       },
       "total": "Total",
       "createdBy": "Criada por",
@@ -1403,7 +1406,47 @@
       "receiveBin": "Localização",
       "remaining": "{qty} por receber",
       "suggested": "Localização sugerida",
-      "receive": "Registar receção"
+      "receive": "Registar receção",
+      "interUnitOption": "{unit} · {code} — {name} (outra unidade)",
+      "destinationHint": "Um armazém de outra unidade de negócio torna isto uma venda entre unidades, ao custo mais {markup}%.",
+      "kind": "Tipo",
+      "kinds": {
+        "INTERNAL": "Interna",
+        "INTER_UNIT": "Entre unidades"
+      },
+      "interUnitReport": "Saldos entre unidades",
+      "print": "Imprimir documento",
+      "markup": "Margem",
+      "transferValue": "Valor da transferência",
+      "pricedWhenShipped": "Preço definido no envio",
+      "document": {
+        "title": "Documento de transferência",
+        "interUnitTitle": "Fatura / guia de remessa",
+        "deliveryNote": "Guia de remessa",
+        "back": "Transferência",
+        "print": "Imprimir",
+        "notShippedYet": "Ainda não enviada: as quantidades são as pedidas e não há preços.",
+        "taxId": "NIF {taxId}",
+        "date": "Data: {date}",
+        "from": "De",
+        "to": "Para",
+        "billTo": "Vendido a",
+        "columns": {
+          "item": "Artigo",
+          "batch": "Lote",
+          "qty": "Quantidade",
+          "unitPrice": "Preço unitário",
+          "amount": "Montante"
+        },
+        "expires": "val. {date}",
+        "total": "Total",
+        "pricingNote": "Venda entre empresas do grupo, ao custo mais {markup}%.",
+        "pricedWhenShipped": "Os preços são definidos no envio: custo mais {markup}%.",
+        "notes": "Notas: {notes}",
+        "shippedBy": "Enviado por (nome e assinatura)",
+        "receivedBy": "Recebido por (nome e assinatura)",
+        "signHint": "Data e hora"
+      }
     },
     "counts": {
       "title": "Contagens cíclicas",
@@ -1511,7 +1554,9 @@
         "qty": "Quantidade",
         "avgCost": "Custo médio",
         "value": "Valor"
-      }
+      },
+      "byUnit": "Por unidade de negócio",
+      "interUnit": "Saldos entre unidades"
     },
     "replenishment": {
       "title": "Reaprovisionamento",
@@ -3040,6 +3085,22 @@
       "finance_gl_inventory_adjustment": {
         "label": "Conta de ajustamento de inventário",
         "help": "Conta que recebe o valor das diferenças de contagem de stock e das baixas."
+      },
+      "finance_interunit_markup_percent": {
+        "label": "Margem entre unidades",
+        "help": "Somada ao custo quando uma unidade de negócio vende mercadoria a outra (0 = ao custo). Aplicada quando a transferência é criada."
+      },
+      "finance_gl_intercompany_receivable": {
+        "label": "Conta de clientes intragrupo",
+        "help": "Debitada na contabilidade do vendedor quando a mercadoria é enviada a outra unidade."
+      },
+      "finance_gl_intercompany_payable": {
+        "label": "Conta de fornecedores intragrupo",
+        "help": "Creditada na contabilidade do comprador quando chega mercadoria de outra unidade."
+      },
+      "finance_gl_intercompany_sales": {
+        "label": "Conta de vendas intragrupo",
+        "help": "Creditada na contabilidade do vendedor pelo preço de transferência."
       }
     },
     "units": {
@@ -3188,6 +3249,32 @@
       "suppliers": "Fornecedores",
       "channels": "Canais",
       "brands": "Marcas"
+    }
+  },
+  "interUnitReport": {
+    "title": "Saldos entre unidades",
+    "description": "O que cada unidade de negócio vendeu às outras, o que já chegou e o que ainda está a caminho.",
+    "period": "Período",
+    "allTime": "Todo o período",
+    "pairs": "Vendas entre unidades",
+    "pairsHint": "O vendedor regista a venda quando a mercadoria sai; o comprador regista a compra quando chega. A diferença está em trânsito.",
+    "empty": "Sem vendas entre unidades neste período.",
+    "total": "Total",
+    "open": "Ainda em trânsito",
+    "openHint": "Transferências entre unidades enviadas e ainda não recebidas por completo, as mais antigas primeiro.",
+    "noneOpen": "Nada em trânsito.",
+    "columns": {
+      "route": "Vendedor → comprador",
+      "transfers": "Transferências",
+      "sold": "Vendido",
+      "received": "Recebido",
+      "inTransit": "Em trânsito",
+      "cost": "Custo",
+      "margin": "Margem",
+      "transfer": "Transferência",
+      "shipped": "Enviada",
+      "status": "Estado",
+      "value": "Valor"
     }
   }
 }

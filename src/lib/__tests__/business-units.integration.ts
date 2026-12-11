@@ -213,11 +213,11 @@ describe("documents of one unit", () => {
     ).rejects.toThrow(/businessUnitMismatch/);
   });
 
-  it("refuse a stock transfer to another unit's warehouse", async () => {
+  it("refuse a transfer to another unit of a SKU that unit does not carry", async () => {
     const [from, to] = [await newWarehouse(vrk.id, "TR1"), await newWarehouse(brd.id, "TR2")];
     const sku = await newSku(vrk.id, "TR");
     await expect(
       createTransfer(admin, { fromWarehouseId: from.id, toWarehouseId: to.id, notes: null, submit: false, lines: [{ skuId: sku.id, qty: 1 }] }),
-    ).rejects.toThrow(/businessUnitMismatch/);
+    ).rejects.toThrow(/interUnitSkuMissing/);
   });
 });

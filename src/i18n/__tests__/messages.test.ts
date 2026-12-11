@@ -129,6 +129,7 @@ describe("enum coverage against prisma/schema.prisma", () => {
     IntegrationSystem: "system",
     CostingMethod: "costing",
     AllocationStrategy: "costing",
+    TransferKind: "inventory.transfers.kinds",
     // Lifecycle enums share one flat "status" namespace.
     ...Object.fromEntries(
       [

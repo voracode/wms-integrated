@@ -608,7 +608,8 @@
     "businessUnitDuplicate": "Unit usaha dengan kode ini sudah ada.",
     "businessUnitAccentInvalid": "Warna aksen harus berbentuk #RRGGBB.",
     "businessUnitCurrencyInvalid": "Mata uang harus kode tiga huruf seperti USD.",
-    "businessUnitDefaultInactive": "Unit usaha bawaan tidak bisa dinonaktifkan."
+    "businessUnitDefaultInactive": "Unit usaha bawaan tidak bisa dinonaktifkan.",
+    "interUnitSkuMissing": "{sku} tidak ada di {unit}. Buat SKU dengan kode yang sama di {unit} sebelum mengirimnya ke sana."
   },
   "search": {
     "label": "Pencarian global",
@@ -1386,7 +1387,9 @@
         "toBin": "Ke bin",
         "requested": "Diminta",
         "shipped": "Dikirim",
-        "received": "Diterima"
+        "received": "Diterima",
+        "unitPrice": "Harga satuan",
+        "value": "Nilai"
       },
       "total": "Total",
       "createdBy": "Dibuat oleh",
@@ -1403,7 +1406,47 @@
       "receiveBin": "Bin",
       "remaining": "{qty} masih harus diterima",
       "suggested": "Bin yang disarankan",
-      "receive": "Catat penerimaan"
+      "receive": "Catat penerimaan",
+      "interUnitOption": "{unit} · {code} — {name} (unit lain)",
+      "destinationHint": "Gudang milik unit usaha lain menjadikan ini penjualan antar unit, dengan harga biaya ditambah {markup}%.",
+      "kind": "Jenis",
+      "kinds": {
+        "INTERNAL": "Internal",
+        "INTER_UNIT": "Antar unit"
+      },
+      "interUnitReport": "Saldo antar unit",
+      "print": "Cetak dokumen",
+      "markup": "Markup",
+      "transferValue": "Nilai transfer",
+      "pricedWhenShipped": "Harga ditetapkan saat dikirim",
+      "document": {
+        "title": "Dokumen transfer",
+        "interUnitTitle": "Faktur / surat jalan",
+        "deliveryNote": "Surat jalan",
+        "back": "Transfer",
+        "print": "Cetak",
+        "notShippedYet": "Belum dikirim: jumlah yang tertera adalah jumlah yang diminta dan belum ada harga.",
+        "taxId": "NPWP {taxId}",
+        "date": "Tanggal: {date}",
+        "from": "Dari",
+        "to": "Kepada",
+        "billTo": "Dijual kepada",
+        "columns": {
+          "item": "Barang",
+          "batch": "Lot",
+          "qty": "Jumlah",
+          "unitPrice": "Harga satuan",
+          "amount": "Jumlah harga"
+        },
+        "expires": "kedaluwarsa {date}",
+        "total": "Total",
+        "pricingNote": "Penjualan antar perusahaan dalam grup, dengan harga biaya ditambah {markup}%.",
+        "pricedWhenShipped": "Harga ditetapkan saat barang dikirim: biaya ditambah {markup}%.",
+        "notes": "Catatan: {notes}",
+        "shippedBy": "Dikirim oleh (nama dan tanda tangan)",
+        "receivedBy": "Diterima oleh (nama dan tanda tangan)",
+        "signHint": "Tanggal dan jam"
+      }
     },
     "counts": {
       "title": "Cycle count",
@@ -1511,7 +1554,9 @@
         "qty": "Jumlah",
         "avgCost": "Biaya rata-rata",
         "value": "Nilai"
-      }
+      },
+      "byUnit": "Per unit usaha",
+      "interUnit": "Saldo antar unit"
     },
     "replenishment": {
       "title": "Pengisian ulang",
@@ -3040,6 +3085,22 @@
       "finance_gl_inventory_adjustment": {
         "label": "Akun penyesuaian persediaan",
         "help": "Akun yang menampung nilai selisih stok opname dan penghapusan."
+      },
+      "finance_interunit_markup_percent": {
+        "label": "Markup antar unit",
+        "help": "Ditambahkan ke biaya saat satu unit usaha menjual barang ke unit lain (0 = sesuai biaya). Diambil saat transfer dibuat."
+      },
+      "finance_gl_intercompany_receivable": {
+        "label": "Akun piutang antar perusahaan",
+        "help": "Didebit di pembukuan penjual saat barang dikirim ke unit lain."
+      },
+      "finance_gl_intercompany_payable": {
+        "label": "Akun utang antar perusahaan",
+        "help": "Dikredit di pembukuan pembeli saat barang dari unit lain tiba."
+      },
+      "finance_gl_intercompany_sales": {
+        "label": "Akun penjualan antar perusahaan",
+        "help": "Dikredit di pembukuan penjual sebesar harga transfer."
       }
     },
     "units": {
@@ -3188,6 +3249,32 @@
       "suppliers": "Pemasok",
       "channels": "Kanal",
       "brands": "Brand"
+    }
+  },
+  "interUnitReport": {
+    "title": "Saldo antar unit",
+    "description": "Apa yang dijual tiap unit usaha ke unit lain, apa yang sudah tiba, dan apa yang masih di jalan.",
+    "period": "Periode",
+    "allTime": "Semua waktu",
+    "pairs": "Penjualan antar unit",
+    "pairsHint": "Penjual mencatat penjualan saat barang dikirim; pembeli mencatat pembelian saat barang tiba. Selisihnya masih dalam perjalanan.",
+    "empty": "Tidak ada penjualan antar unit pada periode ini.",
+    "total": "Total",
+    "open": "Masih dalam perjalanan",
+    "openHint": "Transfer antar unit yang sudah dikirim tetapi belum diterima penuh, yang terlama lebih dulu.",
+    "noneOpen": "Tidak ada yang dalam perjalanan.",
+    "columns": {
+      "route": "Penjual → pembeli",
+      "transfers": "Transfer",
+      "sold": "Terjual",
+      "received": "Diterima",
+      "inTransit": "Dalam perjalanan",
+      "cost": "Biaya",
+      "margin": "Margin",
+      "transfer": "Transfer",
+      "shipped": "Dikirim",
+      "status": "Status",
+      "value": "Nilai"
     }
   }
 }

@@ -7,6 +7,7 @@ import { FormSection } from "@/components/forms/form-section";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getInterUnitMarkup } from "@/lib/accounting";
 import { getDb } from "@/lib/db";
 import { requirePermission } from "@/lib/rbac/guards";
 import { getWarehouseScope } from "@/lib/warehouse-context";
@@ -34,11 +35,18 @@ export default async function NewTransferPage() {
     );
   }
 
-  const destinations = await getDb().warehouse.findMany({
-    where: { isActive: true, id: { not: scope.current.id } },
-    orderBy: { name: "asc" },
-    select: { id: true, code: true, name: true },
-  });
+  // Any active warehouse of the group: one of another unit makes it an inter-unit sale.
+  const db = getDb();
+  const [destinations, markup] = await Promise.all([
+    db.warehouse.findMany({
+      where: { isActive: true, id: { not: scope.current.id }, businessUnit: { isActive: true } },
+      orderBy: [{ businessUnit: { code: "asc" } }, { name: "asc" }],
+      select: { id: true, code: true, name: true, businessUnitId: true, businessUnit: { select: { code: true } } },
+    }),
+    getInterUnitMarkup(db),
+  ]);
+  const ownUnit = scope.current.businessUnitId;
+  const sorted = [...destinations.filter((w) => w.businessUnitId === ownUnit), ...destinations.filter((w) => w.businessUnitId !== ownUnit)];
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -49,8 +57,12 @@ export default async function NewTransferPage() {
             name="toWarehouseId"
             label={t("destination")}
             required
-            options={destinations.map((w) => ({ value: w.id, label: `${w.code} — ${w.name}` }))}
+            options={sorted.map((w) => ({
+              value: w.id,
+              label: w.businessUnitId === ownUnit ? `${w.code} — ${w.name}` : t("interUnitOption", { unit: w.businessUnit.code, code: w.code, name: w.name }),
+            }))}
             emptyLabel={t("chooseDestination")}
+            hint={sorted.some((w) => w.businessUnitId !== ownUnit) ? t("destinationHint", { markup: markup.toString() }) : undefined}
           />
           <FieldTextarea name="notes" label={f("notes")} rows={2} className="sm:col-span-2" />
           <FieldCheckbox name="submit" label={t("submitNow")} hint={t("submitNowHint")} defaultChecked className="sm:col-span-2" />

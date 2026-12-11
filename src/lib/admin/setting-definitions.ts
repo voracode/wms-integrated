@@ -30,6 +30,10 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
   { key: "finance.gl.grni", kind: "glAccount", group: "finance", fallback: { code: "2105", name: "Goods Received Not Invoiced" } },
   { key: "finance.gl.cogs", kind: "glAccount", group: "finance", fallback: { code: "5000", name: "Cost of Goods Sold" } },
   { key: "finance.gl.inventory_adjustment", kind: "glAccount", group: "finance", fallback: { code: "5900", name: "Inventory Adjustment" } },
+  { key: "finance.interunit.markup_percent", kind: "number", group: "finance", min: 0, max: 200, unit: "%", fallback: 0 },
+  { key: "finance.gl.intercompany_receivable", kind: "glAccount", group: "finance", fallback: { code: "1350", name: "Intercompany Receivable" } },
+  { key: "finance.gl.intercompany_payable", kind: "glAccount", group: "finance", fallback: { code: "2150", name: "Intercompany Payable" } },
+  { key: "finance.gl.intercompany_sales", kind: "glAccount", group: "finance", fallback: { code: "4100", name: "Intercompany Sales" } },
 ];
 
 export const SETTING_KEYS = SETTING_DEFINITIONS.map((d) => d.key);

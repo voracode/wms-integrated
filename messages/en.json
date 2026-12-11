@@ -608,7 +608,8 @@
     "businessUnitDuplicate": "A business unit with this code already exists.",
     "businessUnitAccentInvalid": "The accent colour must look like #RRGGBB.",
     "businessUnitCurrencyInvalid": "The currency must be a three-letter code such as USD.",
-    "businessUnitDefaultInactive": "The default business unit cannot be switched off."
+    "businessUnitDefaultInactive": "The default business unit cannot be switched off.",
+    "interUnitSkuMissing": "{sku} does not exist in {unit}. Create a SKU with the same code in {unit} before sending it there."
   },
   "search": {
     "label": "Global search",
@@ -1386,7 +1387,9 @@
         "toBin": "To bin",
         "requested": "Requested",
         "shipped": "Shipped",
-        "received": "Received"
+        "received": "Received",
+        "unitPrice": "Unit price",
+        "value": "Value"
       },
       "total": "Total",
       "createdBy": "Created by",
@@ -1403,7 +1406,47 @@
       "receiveBin": "Bin",
       "remaining": "{qty} still to receive",
       "suggested": "Suggested bin",
-      "receive": "Book receipt"
+      "receive": "Book receipt",
+      "interUnitOption": "{unit} · {code} — {name} (other unit)",
+      "destinationHint": "A warehouse of another business unit makes this an inter-unit sale, priced at cost plus {markup}%.",
+      "kind": "Type",
+      "kinds": {
+        "INTERNAL": "Internal",
+        "INTER_UNIT": "Inter-unit"
+      },
+      "interUnitReport": "Inter-unit balances",
+      "print": "Print document",
+      "markup": "Markup",
+      "transferValue": "Transfer value",
+      "pricedWhenShipped": "Priced when shipped",
+      "document": {
+        "title": "Transfer document",
+        "interUnitTitle": "Invoice / delivery note",
+        "deliveryNote": "Delivery note",
+        "back": "Transfer",
+        "print": "Print",
+        "notShippedYet": "Not shipped yet: the quantities are those requested and there are no prices.",
+        "taxId": "Tax ID {taxId}",
+        "date": "Date: {date}",
+        "from": "From",
+        "to": "To",
+        "billTo": "Sold to",
+        "columns": {
+          "item": "Item",
+          "batch": "Lot",
+          "qty": "Quantity",
+          "unitPrice": "Unit price",
+          "amount": "Amount"
+        },
+        "expires": "exp. {date}",
+        "total": "Total",
+        "pricingNote": "Sale between companies of the group, priced at cost plus {markup}%.",
+        "pricedWhenShipped": "Prices are set when the goods ship: cost plus {markup}%.",
+        "notes": "Notes: {notes}",
+        "shippedBy": "Shipped by (name and signature)",
+        "receivedBy": "Received by (name and signature)",
+        "signHint": "Date and time"
+      }
     },
     "counts": {
       "title": "Cycle counts",
@@ -1511,7 +1554,9 @@
         "qty": "Quantity",
         "avgCost": "Average cost",
         "value": "Value"
-      }
+      },
+      "byUnit": "By business unit",
+      "interUnit": "Inter-unit balances"
     },
     "replenishment": {
       "title": "Replenishment",
@@ -3040,6 +3085,22 @@
       "finance_gl_inventory_adjustment": {
         "label": "Inventory adjustment account",
         "help": "Account that takes the value of stock count differences and write-offs."
+      },
+      "finance_interunit_markup_percent": {
+        "label": "Inter-unit markup",
+        "help": "Added to the cost when one business unit sells goods to another (0 = at cost). Taken when a transfer is created."
+      },
+      "finance_gl_intercompany_receivable": {
+        "label": "Intercompany receivable account",
+        "help": "Debited in the seller's books when goods ship to another unit."
+      },
+      "finance_gl_intercompany_payable": {
+        "label": "Intercompany payable account",
+        "help": "Credited in the buyer's books when goods from another unit arrive."
+      },
+      "finance_gl_intercompany_sales": {
+        "label": "Intercompany sales account",
+        "help": "Credited in the seller's books with the transfer price."
       }
     },
     "units": {
@@ -3188,6 +3249,32 @@
       "suppliers": "Suppliers",
       "channels": "Channels",
       "brands": "Brands"
+    }
+  },
+  "interUnitReport": {
+    "title": "Inter-unit balances",
+    "description": "What each business unit sold to the others, what has arrived and what is still on the road.",
+    "period": "Period",
+    "allTime": "All time",
+    "pairs": "Sales between units",
+    "pairsHint": "The seller books the sale when the goods ship; the buyer books the purchase when they arrive. The difference is in transit.",
+    "empty": "No inter-unit sales in this period.",
+    "total": "Total",
+    "open": "Still in transit",
+    "openHint": "Shipped inter-unit transfers not fully received yet, oldest first.",
+    "noneOpen": "Nothing in transit.",
+    "columns": {
+      "route": "Seller → buyer",
+      "transfers": "Transfers",
+      "sold": "Sold",
+      "received": "Received",
+      "inTransit": "In transit",
+      "cost": "Cost",
+      "margin": "Margin",
+      "transfer": "Transfer",
+      "shipped": "Shipped",
+      "status": "Status",
+      "value": "Value"
     }
   }
 }

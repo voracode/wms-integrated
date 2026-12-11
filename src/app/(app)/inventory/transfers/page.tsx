@@ -1,4 +1,4 @@
-import { ArrowRight, Plus, Truck } from "lucide-react";
+import { ArrowRight, Building2, Plus, Scale, Truck } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
@@ -9,6 +9,7 @@ import { SortHeader } from "@/components/data/sort-header";
 import { EmptyState } from "@/components/layout/empty-state";
 import { Notice } from "@/components/layout/notice";
 import { PageHero } from "@/components/layout/page-hero";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -19,6 +20,7 @@ import { formatQuantity } from "@/lib/format";
 import { TransferStatus, type Prisma } from "@/generated/prisma/client";
 import { clampPage, pageWindow, parseListParams, type ListConfig, type RawSearchParams } from "@/lib/list-params";
 import { requirePermission } from "@/lib/rbac/guards";
+import { can } from "@/lib/rbac/permissions";
 import { getWarehouseScope } from "@/lib/warehouse-context";
 
 const BASE = "/inventory/transfers";
@@ -26,7 +28,7 @@ const CONFIG: ListConfig = {
   sortKeys: ["transferNumber", "status", "createdAt"],
   defaultSort: "createdAt",
   defaultDir: "desc",
-  filterKeys: ["status", "direction"],
+  filterKeys: ["status", "direction", "kind"],
 };
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -34,7 +36,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function TransfersPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
-  await requirePermission("inventory.transfer.manage");
+  const session = await requirePermission("inventory.transfer.manage");
+  const canReconcile = can(session.user.role, "valuation.view");
   const raw = await searchParams;
   const [t, tc, tStatus, locale, scope] = await Promise.all([
     getTranslations("inventory.transfers"),
@@ -54,8 +57,9 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
       : filters.direction === "in"
         ? { toWarehouseId: { in: scope.ids } }
         : { OR: [{ fromWarehouseId: { in: scope.ids } }, { toWarehouseId: { in: scope.ids } }] };
+  const kind = filters.kind === "INTERNAL" || filters.kind === "INTER_UNIT" ? (filters.kind as "INTERNAL" | "INTER_UNIT") : undefined;
   const where: Prisma.StockTransferWhereInput = {
-    AND: [side, ...(q ? [{ OR: [{ transferNumber: like }, { notes: like }] }] : []), ...(status ? [{ status }] : [])],
+    AND: [side, ...(q ? [{ OR: [{ transferNumber: like }, { notes: like }] }] : []), ...(status ? [{ status }] : []), ...(kind ? [{ kind }] : [])],
   };
 
   const db = getDb();
@@ -68,6 +72,8 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
     include: {
       fromWarehouse: { select: { code: true } },
       toWarehouse: { select: { code: true } },
+      fromBusinessUnit: { select: { code: true } },
+      toBusinessUnit: { select: { code: true } },
       lines: { select: { qtyRequested: true, qtyShipped: true, qtyReceived: true } },
     },
   });
@@ -82,12 +88,22 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
         description={t("description")}
         actions={
           // The banner is dark, so its buttons are the light secondary ones.
-          <Button asChild variant="secondary">
-            <Link href={`${BASE}/new`}>
-              <Plus aria-hidden />
-              {t("new")}
-            </Link>
-          </Button>
+          <>
+            <Button asChild variant="secondary">
+              <Link href={`${BASE}/new`}>
+                <Plus aria-hidden />
+                {t("new")}
+              </Link>
+            </Button>
+            {canReconcile && (
+              <Button asChild variant="secondary">
+                <Link href="/inventory/valuation/inter-unit">
+                  <Scale aria-hidden />
+                  {t("interUnitReport")}
+                </Link>
+              </Button>
+            )}
+          </>
         }
       />
       <Notice searchParams={raw} />
@@ -99,6 +115,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
             filters={[
               { name: "status", label: tc("status"), options: Object.values(TransferStatus).map((s) => ({ value: s, label: tStatus(s) })) },
               { name: "direction", label: t("direction"), options: [{ value: "out", label: t("outgoing") }, { value: "in", label: t("incoming") }] },
+              { name: "kind", label: t("kind"), options: [{ value: "INTERNAL", label: t("kinds.INTERNAL") }, { value: "INTER_UNIT", label: t("kinds.INTER_UNIT") }] },
             ]}
           />
         </div>
@@ -132,10 +149,16 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
                     </TableCell>
                     <TableCell className="font-mono text-sm">
                       <span className="inline-flex items-center gap-1.5">
-                        {transfer.fromWarehouse.code}
+                        {transfer.kind === "INTER_UNIT" ? `${transfer.fromBusinessUnit.code} · ${transfer.fromWarehouse.code}` : transfer.fromWarehouse.code}
                         <ArrowRight className="size-3.5 text-muted-foreground" aria-hidden />
-                        {transfer.toWarehouse.code}
+                        {transfer.kind === "INTER_UNIT" ? `${transfer.toBusinessUnit.code} · ${transfer.toWarehouse.code}` : transfer.toWarehouse.code}
                       </span>
+                      {transfer.kind === "INTER_UNIT" && (
+                        <Badge variant="outline" className="ml-2 gap-1 font-sans text-[11px]">
+                          <Building2 className="size-3" aria-hidden />
+                          {t("kinds.INTER_UNIT")}
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell>
                       <StatusBadge status={transfer.status} />

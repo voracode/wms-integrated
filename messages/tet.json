@@ -608,7 +608,8 @@
     "businessUnitDuplicate": "Unidade negósiu ho kódigu ne'e iha ona.",
     "businessUnitAccentInvalid": "Kór destake tenke hanesan #RRGGBB.",
     "businessUnitCurrencyInvalid": "Moeda tenke kódigu letra tolu hanesan USD.",
-    "businessUnitDefaultInactive": "Unidade negósiu padraun labele hamate."
+    "businessUnitDefaultInactive": "Unidade negósiu padraun labele hamate.",
+    "interUnitSkuMissing": "{sku} la iha iha {unit}. Kria SKU ho kódigu hanesan iha {unit} molok haruka ba neba."
   },
   "search": {
     "label": "Buka jerál",
@@ -1386,7 +1387,9 @@
         "toBin": "Ba bin",
         "requested": "Husu",
         "shipped": "Haruka",
-        "received": "Simu"
+        "received": "Simu",
+        "unitPrice": "Folin unidade",
+        "value": "Valór"
       },
       "total": "Total",
       "createdBy": "Kria husi",
@@ -1403,7 +1406,47 @@
       "receiveBin": "Bin",
       "remaining": "{qty} sei presiza simu",
       "suggested": "Bin ne'ebé sujere",
-      "receive": "Rejista simu"
+      "receive": "Rejista simu",
+      "interUnitOption": "{unit} · {code} — {name} (unidade seluk)",
+      "destinationHint": "Armazén husi unidade negósiu seluk halo ida-ne'e sai fa'an entre unidade, ho folin kustu aumenta {markup}%.",
+      "kind": "Tipu",
+      "kinds": {
+        "INTERNAL": "Internu",
+        "INTER_UNIT": "Entre unidade"
+      },
+      "interUnitReport": "Saldu entre unidade",
+      "print": "Imprime dokumentu",
+      "markup": "Marjen",
+      "transferValue": "Valór transferénsia",
+      "pricedWhenShipped": "Folin define bainhira haruka",
+      "document": {
+        "title": "Dokumentu transferénsia",
+        "interUnitTitle": "Fatura / guia entrega",
+        "deliveryNote": "Guia entrega",
+        "back": "Transferénsia",
+        "print": "Imprime",
+        "notShippedYet": "Seidauk haruka: kuantidade sira mak ne'ebé husu no seidauk iha folin.",
+        "taxId": "NIF {taxId}",
+        "date": "Data: {date}",
+        "from": "Husi",
+        "to": "Ba",
+        "billTo": "Fa'an ba",
+        "columns": {
+          "item": "Sasán",
+          "batch": "Lote",
+          "qty": "Kuantidade",
+          "unitPrice": "Folin unidade",
+          "amount": "Montante"
+        },
+        "expires": "expira {date}",
+        "total": "Total",
+        "pricingNote": "Fa'an entre kompañia grupu nian, ho folin kustu aumenta {markup}%.",
+        "pricedWhenShipped": "Folin define bainhira sasán haruka: kustu aumenta {markup}%.",
+        "notes": "Nota: {notes}",
+        "shippedBy": "Haruka husi (naran no asinatura)",
+        "receivedBy": "Simu husi (naran no asinatura)",
+        "signHint": "Data no oras"
+      }
     },
     "counts": {
       "title": "Kontajen siklu",
@@ -1511,7 +1554,9 @@
         "qty": "Kuantidade",
         "avgCost": "Kustu médiu",
         "value": "Folin"
-      }
+      },
+      "byUnit": "Tuir unidade negósiu",
+      "interUnit": "Saldu entre unidade"
     },
     "replenishment": {
       "title": "Hakat fali estoke",
@@ -3040,6 +3085,22 @@
       "finance_gl_inventory_adjustment": {
         "label": "Konta ajustamentu inventáriu",
         "help": "Konta ne'ebé simu valór diferensa kontajen estoke no baixa."
+      },
+      "finance_interunit_markup_percent": {
+        "label": "Marjen entre unidade",
+        "help": "Aumenta ba kustu bainhira unidade negósiu ida fa'an sasán ba seluk (0 = tuir kustu). Foti bainhira transferénsia kria."
+      },
+      "finance_gl_intercompany_receivable": {
+        "label": "Konta atu simu intragrupu",
+        "help": "Debita iha livru ema fa'an nian bainhira sasán haruka ba unidade seluk."
+      },
+      "finance_gl_intercompany_payable": {
+        "label": "Konta atu selu intragrupu",
+        "help": "Kredita iha livru ema sosa nian bainhira sasán husi unidade seluk to'o."
+      },
+      "finance_gl_intercompany_sales": {
+        "label": "Konta fa'an intragrupu",
+        "help": "Kredita iha livru ema fa'an nian ho folin transferénsia."
       }
     },
     "units": {
@@ -3188,6 +3249,32 @@
       "suppliers": "Fornesedór",
       "channels": "Kanál",
       "brands": "Marka"
+    }
+  },
+  "interUnitReport": {
+    "title": "Saldu entre unidade",
+    "description": "Saida mak unidade negósiu ida-idak fa'an ba seluk, saida mak to'o ona no saida mak sei iha dalan.",
+    "period": "Períodu",
+    "allTime": "Tempu hotu",
+    "pairs": "Fa'an entre unidade",
+    "pairsHint": "Ema fa'an rejista fa'an bainhira sasán sai; ema sosa rejista sosa bainhira sasán to'o. Diferensa sei iha dalan.",
+    "empty": "La iha fa'an entre unidade iha períodu ne'e.",
+    "total": "Total",
+    "open": "Sei iha dalan",
+    "openHint": "Transferénsia entre unidade ne'ebé haruka ona maibé seidauk simu hotu, ida tuan liu uluk.",
+    "noneOpen": "La iha buat ida iha dalan.",
+    "columns": {
+      "route": "Ema fa'an → ema sosa",
+      "transfers": "Transferénsia",
+      "sold": "Fa'an ona",
+      "received": "Simu ona",
+      "inTransit": "Iha dalan",
+      "cost": "Kustu",
+      "margin": "Marjen",
+      "transfer": "Transferénsia",
+      "shipped": "Haruka ona",
+      "status": "Estadu",
+      "value": "Valór"
     }
   }
 }

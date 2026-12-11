@@ -58,7 +58,7 @@ export default async function LabelPage({ params, searchParams }: Props) {
     where: { id },
     include: {
       courier: { select: { code: true, name: true } },
-      warehouse: { select: { code: true, name: true, addressLine1: true, city: true, country: true } },
+      warehouse: { select: { code: true, name: true, addressLine1: true, city: true, country: true, businessUnit: { select: { legalName: true } } } },
       salesOrder: {
         select: {
           id: true, orderNumber: true, externalOrderId: true, shipToName: true, shipToPhone: true, shipToLine1: true, shipToLine2: true,
@@ -149,7 +149,8 @@ export default async function LabelPage({ params, searchParams }: Props) {
 
           <div className="space-y-0.5 border-b p-3 text-xs">
             <p className="text-[10px] font-semibold tracking-wide uppercase">{t("from")}</p>
-            <p className="font-semibold">{shipment.warehouse.name}</p>
+            <p className="font-semibold">{shipment.warehouse.businessUnit.legalName}</p>
+            <p>{shipment.warehouse.name}</p>
             {fromLine && <p>{fromLine}</p>}
           </div>
 

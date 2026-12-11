@@ -400,6 +400,13 @@ enum JournalType {
   GRNI
   COGS
   INVENTORY_ADJUSTMENT
+  INTER_UNIT_SALE
+  INTER_UNIT_PURCHASE
+}
+
+enum TransferKind {
+  INTERNAL
+  INTER_UNIT
 }
 
 enum JournalStatus {
@@ -491,6 +498,9 @@ model BusinessUnit {
   apiKeys          ApiKey[]
   webhookEndpoints WebhookEndpoint[]
   userAccess       UserBusinessUnit[]
+  transfersOut     StockTransfer[]    @relation("TransferFromUnit")
+  transfersIn      StockTransfer[]    @relation("TransferToUnit")
+  journalEntries   JournalEntry[]
 
   @@map("business_units")
 }
@@ -620,21 +630,21 @@ model Warehouse {
   /// Owning business unit. Several units' warehouses may share one building as
   /// separate logical warehouses. Omitted on insert → the default unit.
   businessUnitId String   @default(dbgenerated("wms_default_business_unit_id()")) @db.Uuid
-  addressLine1 String?
-  addressLine2 String?
-  city         String?
-  municipality String?
-  postalCode   String?
-  country      String   @default("TL")
-  timezone     String   @default("Asia/Dili")
-  contactName  String?
-  contactPhone String?
-  contactEmail String?
+  addressLine1   String?
+  addressLine2   String?
+  city           String?
+  municipality   String?
+  postalCode     String?
+  country        String   @default("TL")
+  timezone       String   @default("Asia/Dili")
+  contactName    String?
+  contactPhone   String?
+  contactEmail   String?
   /// ERP plant / storage-location code used when exchanging documents.
-  externalId   String?  @unique
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  externalId     String?  @unique
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   businessUnit     BusinessUnit          @relation(fields: [businessUnitId], references: [id], onDelete: Restrict)
   usersWithDefault User[]                @relation("UserDefaultWarehouse")
@@ -848,7 +858,8 @@ model Sku {
   poLines           PurchaseOrderLine[]
   goodsReceiptLines GoodsReceiptLine[]
   putawayTasks      PutawayTask[]
-  transferLines     StockTransferLine[]
+  transferLines     StockTransferLine[]       @relation("TransferLineSku")
+  transferLinesIn   StockTransferLine[]       @relation("TransferLineToSku")
   countLines        StockCountLine[]
   requisitionLines  PurchaseRequisitionLine[]
   salesOrderLines   SalesOrderLine[]
@@ -871,18 +882,18 @@ model Sku {
 }
 
 model SkuBarcode {
-  id        String      @id @default(uuid(7)) @db.Uuid
-  skuId     String      @db.Uuid
+  id             String      @id @default(uuid(7)) @db.Uuid
+  skuId          String      @db.Uuid
   /// Copied from the SKU by a trigger (any value sent is overwritten), so a
   /// barcode is unique within a unit: two units may each have a SKU for the same
   /// physical item with the same EAN.
-  businessUnitId String @default(dbgenerated("wms_default_business_unit_id()")) @db.Uuid
-  barcode   String
-  type      BarcodeType @default(EAN13)
+  businessUnitId String      @default(dbgenerated("wms_default_business_unit_id()")) @db.Uuid
+  barcode        String
+  type           BarcodeType @default(EAN13)
   /// Base units represented by one scan (1 for each, 12 for a case barcode…).
-  packQty   Int         @default(1)
-  isPrimary Boolean     @default(false)
-  createdAt DateTime    @default(now())
+  packQty        Int         @default(1)
+  isPrimary      Boolean     @default(false)
+  createdAt      DateTime    @default(now())
 
   sku          Sku          @relation(fields: [skuId], references: [id], onDelete: Cascade)
   businessUnit BusinessUnit @relation(fields: [businessUnitId], references: [id], onDelete: Restrict)
@@ -1005,7 +1016,8 @@ model Batch {
   costLayers        CostLayer[]
   goodsReceiptLines GoodsReceiptLine[]
   putawayTasks      PutawayTask[]
-  transferLines     StockTransferLine[]
+  transferLines     StockTransferLine[] @relation("TransferLineBatch")
+  transferLinesIn   StockTransferLine[] @relation("TransferLineToBatch")
   countLines        StockCountLine[]
   pickTasks         PickTask[]
   packageItems      PackageItem[]
@@ -1476,30 +1488,40 @@ model InventoryValuation {
 // ════════════════════════════════════════════════════════════════════════════
 
 model StockTransfer {
-  id              String         @id @default(uuid(7)) @db.Uuid
-  transferNumber  String         @unique
-  fromWarehouseId String         @db.Uuid
-  toWarehouseId   String         @db.Uuid
-  status          TransferStatus @default(DRAFT)
-  requestedAt     DateTime?
-  approvedAt      DateTime?
-  shippedAt       DateTime?
-  receivedAt      DateTime?
-  notes           String?
-  createdById     String?        @db.Uuid
-  approvedById    String?        @db.Uuid
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
+  id                 String         @id @default(uuid(7)) @db.Uuid
+  transferNumber     String         @unique
+  fromWarehouseId    String         @db.Uuid
+  toWarehouseId      String         @db.Uuid
+  /// INTERNAL: between warehouses of one unit, at cost. INTER_UNIT: a sale from one unit to another, priced at cost plus
+  /// markupPercent (taken from finance.interunit.markup_percent when the transfer is created).
+  kind               TransferKind   @default(INTERNAL)
+  /// Units of the two warehouses, filled by a trigger from the warehouses.
+  fromBusinessUnitId String         @default(dbgenerated("wms_default_business_unit_id()")) @db.Uuid
+  toBusinessUnitId   String         @default(dbgenerated("wms_default_business_unit_id()")) @db.Uuid
+  markupPercent      Decimal        @default(0) @db.Decimal(7, 3)
+  status             TransferStatus @default(DRAFT)
+  requestedAt        DateTime?
+  approvedAt         DateTime?
+  shippedAt          DateTime?
+  receivedAt         DateTime?
+  notes              String?
+  createdById        String?        @db.Uuid
+  approvedById       String?        @db.Uuid
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
 
-  fromWarehouse Warehouse @relation("TransferFrom", fields: [fromWarehouseId], references: [id])
-  toWarehouse   Warehouse @relation("TransferTo", fields: [toWarehouseId], references: [id])
-  createdBy     User?     @relation("TransferCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  approvedBy    User?     @relation("TransferApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  fromWarehouse    Warehouse    @relation("TransferFrom", fields: [fromWarehouseId], references: [id])
+  toWarehouse      Warehouse    @relation("TransferTo", fields: [toWarehouseId], references: [id])
+  fromBusinessUnit BusinessUnit @relation("TransferFromUnit", fields: [fromBusinessUnitId], references: [id])
+  toBusinessUnit   BusinessUnit @relation("TransferToUnit", fields: [toBusinessUnitId], references: [id])
+  createdBy        User?        @relation("TransferCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  approvedBy       User?        @relation("TransferApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
 
   lines StockTransferLine[]
 
   @@index([fromWarehouseId, status])
   @@index([toWarehouseId, status])
+  @@index([kind, fromBusinessUnitId, toBusinessUnitId])
   @@map("stock_transfers")
 }
 
@@ -1514,12 +1536,20 @@ model StockTransferLine {
   qtyRequested Decimal  @db.Decimal(14, 3)
   qtyShipped   Decimal  @default(0) @db.Decimal(14, 3)
   qtyReceived  Decimal  @default(0) @db.Decimal(14, 3)
+  /// Inter-unit only: the receiving unit's SKU (same code) and lot the goods enter as.
+  toSkuId      String?  @db.Uuid
+  toBatchId    String?  @db.Uuid
+  /// Inter-unit only, set when shipped: the price per unit and the value of the shipped quantity at that price.
+  unitPrice    Decimal? @db.Decimal(18, 4)
+  lineValue    Decimal? @db.Decimal(18, 2)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   transfer StockTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
-  sku      Sku           @relation(fields: [skuId], references: [id])
-  batch    Batch         @relation(fields: [batchId], references: [id])
+  sku      Sku           @relation("TransferLineSku", fields: [skuId], references: [id])
+  batch    Batch         @relation("TransferLineBatch", fields: [batchId], references: [id])
+  toSku    Sku?          @relation("TransferLineToSku", fields: [toSkuId], references: [id])
+  toBatch  Batch?        @relation("TransferLineToBatch", fields: [toBatchId], references: [id])
   fromBin  Bin?          @relation("TransferLineFromBin", fields: [fromBinId], references: [id], onDelete: SetNull)
   toBin    Bin?          @relation("TransferLineToBin", fields: [toBinId], references: [id], onDelete: SetNull)
 
@@ -2041,6 +2071,8 @@ model JournalEntry {
   type              JournalType
   status            JournalStatus @default(PENDING)
   warehouseId       String        @db.Uuid
+  /// The company whose books the entry belongs to: the warehouse's unit (trigger).
+  businessUnitId    String        @default(dbgenerated("wms_default_business_unit_id()")) @db.Uuid
   entryDate         DateTime      @db.Date
   referenceType     ReferenceType
   referenceId       String?       @db.Uuid
@@ -2056,11 +2088,13 @@ model JournalEntry {
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
-  warehouse Warehouse     @relation(fields: [warehouseId], references: [id])
-  lines     JournalLine[]
+  warehouse    Warehouse     @relation(fields: [warehouseId], references: [id])
+  businessUnit BusinessUnit  @relation(fields: [businessUnitId], references: [id])
+  lines        JournalLine[]
 
   @@index([type, entryDate])
   @@index([warehouseId, entryDate])
+  @@index([businessUnitId, entryDate])
   @@index([referenceType, referenceId])
   @@index([status])
   @@map("journal_entries")
@@ -2163,28 +2197,28 @@ model WebhookEndpoint {
 /// to matching endpoints as WebhookDelivery rows + BullMQ jobs, then marks them
 /// PUBLISHED.
 model OutboxEvent {
-  id            String       @id @default(uuid(7)) @db.Uuid
-  aggregateType String
-  aggregateId   String
-  eventType     String
-  eventVersion  Int          @default(1)
-  payload       Json
-  status        OutboxStatus @default(PENDING)
-  attempts      Int          @default(0)
+  id             String       @id @default(uuid(7)) @db.Uuid
+  aggregateType  String
+  aggregateId    String
+  eventType      String
+  eventVersion   Int          @default(1)
+  payload        Json
+  status         OutboxStatus @default(PENDING)
+  attempts       Int          @default(0)
   /// Earliest time the poller may pick the row up (supports delayed retries).
-  availableAt   DateTime     @default(now())
-  lockedAt      DateTime?
-  lockedBy      String?
-  publishedAt   DateTime?
-  lastError     String?
-  correlationId String?
+  availableAt    DateTime     @default(now())
+  lockedAt       DateTime?
+  lockedBy       String?
+  publishedAt    DateTime?
+  lastError      String?
+  correlationId  String?
   /// Deterministic business key (e.g. grn.created:<grnId>) preventing duplicate events.
-  dedupeKey     String?      @unique
-  warehouseId   String?      @db.Uuid
+  dedupeKey      String?      @unique
+  warehouseId    String?      @db.Uuid
   /// Unit whose webhook endpoints receive the event. Filled by a trigger from the
   /// warehouse when not given; the default unit when neither is known.
-  businessUnitId String?     @db.Uuid
-  createdAt     DateTime     @default(now())
+  businessUnitId String?      @db.Uuid
+  createdAt      DateTime     @default(now())
 
   deliveries WebhookDelivery[]
 
